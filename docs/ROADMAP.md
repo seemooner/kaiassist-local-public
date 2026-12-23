@@ -1,0 +1,40 @@
+# v1.0 路线与交接
+
+首版一次交付全部保留功能。独立包名 io.github.seemooner.kaiassistlocal。开发快照不作发行版。
+
+1. 基础与隐私：已迁入无网络权限的最小入口、核心判断及构建脚本。每次迁入复核权限、Intent、第三方依赖和许可证。持续排除鉴权、遥测、输入法、Debloat、OTA、自定义唤醒、ONNX 和远程安装器。
+2. 桥接：接入小V和电源键识别、Google 进程唤醒、Gemini 浮层、麦克风单次点击、画圈搜索。测试熄屏、锁屏、重启、权限撤回、黑名单和总开关。不得持续重试。
+3. 系统：保留双击电源、导航条、智慧识屏、磁贴、快捷方式、ChatGPT、开机与保活、手动授权的 Shizuku、可选助手恢复及配置向导。通知角标、截屏询问、无障碍修复默认关。DNS、AGPS 和系统工具逐项确认并提供恢复，保留本地主题、图标、充电及常亮。
+4. 相册：九项修图入口已开发，待真机验证取消、畸形 URI、缺少 Gemini、提示词丢失与复制备用。不得自动发送。
+5. 中文界面：主页、助手、智能工具、系统工具、设置。错误摘要本地最多 1 MB、7 天，不采集界面文本。
+6. 验收：iQOO 12 OriginOS 6 实测每项 20 次，长按电源成功至少 19 次，语音唤醒、画圈各至少 18 次；自动收音（MIC）默认关闭，如用户确认优先使用 Gemini 原生收音，可将 MIC 保持为可选未启用项（`check-device-results.ps1 -OptionalMic`），不得以原生收音结果顶替 MIC。另测 24 小时待机、分应用流量、签名及卸载恢复。正式密钥仅在本地保存。
+
+7. 首版智能代理联动由主维护者接入，范围限 Gemini 唤醒时请求启动 FlClash。默认关闭，不自动断开。D15（私有开发归档）由个人 Dot 交付，已整合并通过限频及并发离线测试。真机验证需要单独确认。
+
+8. 第十六轮由主 Codex 负责运行诊断、悬窗事件观察、后台配置指引与重连保护。Carbon 已审查关键逻辑。个人 Dot D16（私有开发归档）已交付，142 项契约断言通过。未进行本轮真机测试。
+
+9. 第十七轮由主 Codex 接入联动结果反馈、有限次数的 VPN 状态检查与再次唤醒限频。Carbon 负责复杂逻辑审查。个人 Dot D17（私有开发归档）已整合，414 项断言通过。安装及真机操作需单独确认。
+
+10. 第十八轮由主 Codex 负责语音与画圈互斥、麦克风窗口核验、小V退场及画圈确认流程。Carbon 负责复杂逻辑审查。个人 Dot D18（私有开发归档）已整合 57777cb，148 项断言通过。安装、收音、屏幕分享和其他真机操作需单独确认。
+
+11. 第十九轮 dev.15 由主 Codex 分离普通唤醒与自动点击的来源判断，增大长按搜索条并增加高度选项。按 Carbon 初审意见增加输入法与多窗口回归测试，复审未发现阻断项。个人 Dot D19（私有开发归档）已整合 d854dac，新增 [132 项窗口与长按检查](D19-RESULTS.md)，全部通过。仅离线验证，安装、麦克风、画圈和其他真机操作均需另行确认。
+
+12. 第二十轮 dev.16 由主 Codex 接入 iQOO 12 专用画圈请求和分阶段失败提示。Carbon 两轮审查后补强确认页退出、请求过期及失效清理。个人 Dot D20（私有开发归档）已整合 dede97b。原始 44 项检查通过，按 dev.16 清理逻辑补测后 [47 项检查](D20-RESULTS.md) 通过。dev.16 已在解锁测试页观察到一次正确画圈，用户分批反馈两种入口各 10 次原生收音成功。正式稳定性验收仍未完成。
+
+13. 第二十一轮 dev.17 增加有界的服务配置恢复、重连事件隔离和手动重试。首页直达画圈设置，可申请添加控制中心磁贴并调整搜索条位置。自动点击麦克风默认关闭。Carbon 两轮审查后补强通知、诊断和连接清理。个人 Dot D21（私有开发归档）已整合 f2c05a1，62 项检查通过。见 [使用与验收](ROUND21.md) 和 [D21 回归说明](D21-RESULTS.md)。真机操作仍需单独确认。
+
+14. 第二十二轮 dev.18 修复真机验收发现的 Gemini 附件读取（向通过 AppTrust 的 Google 主应用授予单次精确 URI 只读权限）、搜索条锁屏解锁重显与 FlClash OriginOS 提示；已通过合成图上传/复制备用、两次锁屏解锁重显与单次画圈、基础唤醒抽检、R-09/R-11/R-14 及常规工具检查。第二十三轮将 `PillRecovery` 和 `PhotoAccess` 抽离为纯 Java 策略并补齐 JVM 回归测试与弹窗防刷保护，经 Carbon 审查通过；另经用户确认增加 `check-device-results.ps1 -OptionalMic` 可选规则（默认严格校验不变，仅在 `MIC` 全部为 `Unrun`/`Blocked` 时允许标为 `Optional`，绝不以原生收音顶替）。剩余待办：BG-07 / R-08 24 小时自然待机（进行中）、dev.18 R-06 剩余坏图/取消子项、高权限可选单项（R-01 / R-07 / 智慧识屏 / 双击电源 / Shizuku）及 R-10 卸载恢复。
+
+15. 第二十四轮补齐离线发布门禁与 PowerShell 5.1 兼容性：`scripts/deps.ps1` 显式加载 `System.IO.Compression.FileSystem`；新增 `scripts/check-native-voice.ps1`、`tests/NativeVoice.ps1`（接入 `scripts/check.ps1`）、`scripts/verify-apk.ps1` 与 `docs/RELEASE-CHECKLIST.md`；并按 BG-02/5A 实测更新 `RecoveryPanel` 中 OriginOS 6 清理卡片强停及后台弹出界面指引（不改动任何权限或策略）。
+
+16. 第二十五轮新增 `tests/VerifyApk.ps1`（独立于免 SDK 的 `scripts/check.ps1`），以 16 项合成夹具自动化回归 `scripts/verify-apk.ps1` 的未签名拦截、相对路径对比、条目篡改/缺失/新增、大小写敏感签名豁免、重复项（`-Apk` 与 `-CompareUnsigned`）、危险路径（`..` 与 `\`）及未对齐检测；并同步 `README.md` 与 `docs/RELEASE-CHECKLIST.md`。仅离线验证，不改 Android 代码或权限，BG-07 待机期间未操作设备。
+
+17. 第二十六轮加固 `scripts/verify-apk.ps1`：即使未传 `-CompareUnsigned`，也无条件扫描目标 APK 的 ZIP 条目重复与危险路径（调用 `$zip.get_Entries()` 规避 Windows PowerShell 5.1 属性 getter 吞异常返回 `$null` 的绕过，校验非空条目与 `$matched > 0`），锚定签名豁免正则为 `\A...\z`，并拒绝前导 `/`、`:`、`//`、`.`/`..` 段及控制/非法字符（`[\x00-\x1F\x7F"<>|]`）；`tests/VerifyApk.ps1` 扩展至 24 项合成夹具（含原始字节 `\n`、`\0` 双路径注入与严格非零计数断言）。仅离线验证，不改 Android 代码或权限，BG-07 待机期间未操作设备。
+
+18. 第二十七轮落实全仓安全审计脚本门禁项（`D3-P2-3`/`4`/`5`）：`scripts/verify-apk.ps1` 新增 `--print-certs` 拒绝 `CN=Android Debug`、拒绝 `testOnly` 及可选 `-ExpectedCertSha256` 固定证书指纹（`tests/VerifyApk.ps1` 扩至 26 项夹具）；`scripts/check.ps1` 转义正则点号并扩展禁用 API 拦截；`scripts/check-manifest.ps1` 钉死 7 包 `<queries>`、`<uses-sdk>`、`BridgeProvider` 与 `BridgeMonitor` 属性（`tests/ManifestChecks.ps1` 扩至 33 项变异拒绝）；`scripts/deps.ps1` 改用 `-UseBasicParsing` 与 `.tmp` 校验后原子移动、`scripts/build.ps1` 补 `-Encoding utf8`，并全脚本启用 `Set-StrictMode -Version Latest`。同步 `docs/RELEASE-CHECKLIST.md`，未改动 `app/src/` 或 `app/AndroidManifest.xml`，未操作设备。
+
+19. `v1.0.0`（`versionCode=100`）正式封版准备：仅修改版本号、文档及 `tests/VerifyApk.ps1` PS 5.1 `STORED` 夹具（Android 源码、权限与组件零变更）。已完成 `dev.18` `BG-07 / R-08`（约 55 小时自然待机无服务崩溃、零整机重启）、`R-04`、`R-06`、`R-07`、`DoublePower`、`Shizuku` 未运行态停用保护；`R-10` 已完成 ADB 卸载与系统设置基线核验（电源键、系统导航与控制中心磁贴待用户手动终认）；首版经用户确认采纳 `-OptionalMic` 与 `R-05` 豁免。全仓三域 Carbon 静态安全与隐私终审为 `PASS_WITH_P2`（0 P0 / 0 P1），Java 纵深加固项留待 `v1.0.1` / `v1.1`。正式密钥全程仅存本机，由用户离线签名并用 `scripts/verify-apk.ps1 -CompareUnsigned -ExpectedCertSha256` 终检。
+
+20. 第二十八轮（`v1.0.1` Java 纵深加固，基于 `v1.0.0@65dd020`）：落实 Carbon 静态安全审计 Java P2 与 Note 项（零 Manifest/权限变更）——新增 `UiGuards` 统一 `FLAG_SECURE`/防遮挡点击及 `com.android.settings` 优先收敛（保护 `BridgeSettings`/`PrivacyPanel`/`SystemPanel`/`BadgePanel`/`AccessPanel`/`RecoveryPanel`/`FlClash` 控件与弹窗）；`AccessPanel` 前台点击改用 `startService()` 防 `BridgeMonitor` 早退触发 `ForegroundServiceDidNotStartInTimeException`；`BridgeService` 移除非共享路径 `|| searchEnabled()` 误拦、`sharing` 态拒绝第三方无障碍浮层、非空悬浮窗根包名黑名单核验、`OriginWindowClassifier.classify()` 传入 `blocked.contains(pkg)`；`GoogleWarmup` 改持 `applicationContext`；`ShareActivity` 增加单飞 `AtomicBoolean` 防并发预览 OOM 并规范小写 MIME；`SignerPolicy.googleRotation()` 大小写归一化；`BadgeListener` 增加 `current` 实例守卫；`DoublePower` 宿主窗口补 `FLAG_SECURE`、`AssistantShortcut` 校验组件包名；扩充 `WindowGuardTest` 与 `GoogleRotationTest`。仅离线验证，升级 `1.0.1` 前需真机冒烟。
+
+21. `v1.0.1`（`versionCode=101`）封版发布：基于已合入 `main` 的第二十八轮 Java 纵深加固（`9971981`），仅更新版本号与文档，补充记录 `R-10` 用户已确认原系统交互与磁贴恢复正常；已通过离线 `scripts/check.ps1`、`scripts/build.ps1 -Platform 36`、`scripts/verify-apk.ps1 -AllowUnsigned` 与 `tests/VerifyApk.ps1`（26 项夹具）验证，并在 iQOO 12 使用本地临时测试签名完成真机冒烟（冷启动、`UiGuards` 相关设置/隐私/角标/系统页、无障碍授权绑定、电源与语音原生唤醒、画圈搜索条、修图入口及零崩溃权限与默认禁用负例复核），合入 `main` 并打标注标签 `v1.0.1`。
