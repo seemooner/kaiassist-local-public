@@ -1,8 +1,12 @@
 [CmdletBinding()]
-param([string]$Path = "$PSScriptRoot/../docs/NATIVE-VOICE.csv",
+param([string]$Path = '',
       [switch]$Template, [switch]$RequirePass)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+if (-not $PSBoundParameters.ContainsKey('Path')) {
+    $Path = Join-Path (Split-Path -Parent $PSScriptRoot) 'docs/NATIVE-VOICE.csv'
+}
+if ([string]::IsNullOrWhiteSpace($Path)) { throw 'Path cannot be empty' }
 $lines = @(Get-Content -LiteralPath $Path -Encoding utf8)
 if ($lines.Count -ne 21 -or $lines[0] -cne 'case_id,status') { throw 'Expected a two-column header and 20 native voice cases' }
 $states = @{}

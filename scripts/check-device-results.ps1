@@ -1,8 +1,12 @@
 [CmdletBinding()]
-param([string]$Path = "$PSScriptRoot/../docs/DEVICE-RESULTS.csv",
+param([string]$Path = '',
       [switch]$Template, [switch]$RequirePass, [switch]$OptionalMic)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+if (-not $PSBoundParameters.ContainsKey('Path')) {
+    $Path = Join-Path (Split-Path -Parent $PSScriptRoot) 'docs/DEVICE-RESULTS.csv'
+}
+if ([string]::IsNullOrWhiteSpace($Path)) { throw 'Path cannot be empty' }
 $limits = [ordered]@{PWR=19; VOI=18; MIC=18; CIR=18; R=14}
 $lines = @(Get-Content -LiteralPath $Path -Encoding utf8)
 if ($lines.Count -ne 95 -or $lines[0] -cne 'case_id,status') { throw 'Expected a two-column header and 94 cases' }

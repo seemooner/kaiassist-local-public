@@ -1,0 +1,53 @@
+name: 问题反馈（Bug Report）
+description: 报告 KaiAssist Local 的功能异常、构建失败或兼容性问题（请先脱敏）
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请先确认这不是安全/隐私漏洞（详见 [SECURITY.md](https://github.com/seemooner/kaiassist-local-public/blob/main/SECURITY.md)）。
+        **严禁**提交设备序列号、密钥、代理节点、账号信息、个人图片或原始设备日志。
+  - type: input
+    id: version
+    attributes:
+      label: 应用版本 / 提交哈希
+      placeholder: 例如：v1.0.1（versionCode 101）/ commit b1be86b
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: 设备与系统环境
+      description: 机型型号、OriginOS 版本、Android 版本、是否免 Root；若涉及助手或代理，请注明 Google / Gemini / FlClash 版本号
+      placeholder: 例如：iQOO 12（V2307A）/ OriginOS 6 / Android 16 / 免 Root
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: 请用无个人内容的测试页或自制图片描述操作步骤
+      placeholder: |
+        1. ...
+        2. ...
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected_actual
+    attributes:
+      label: 预期行为与实际结果
+      description: 如涉及无障碍、悬窗或代理，请区分“已请求启动 / 未观察到悬窗 / 实际未联网”
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: 隐私脱敏确认（必选）
+      options:
+        - label: 已确认不含设备序列号、账号、代理节点/订阅、密钥或口令
+          required: true
+        - label: 已确认不含个人图片、个人聊天记录或原始 logcat / dumpsys 日志
+          required: true
+        - label: 如需验证构建问题，已注明 PowerShell 版本（5.1 / 7）、JDK 与 Android SDK Platform 版本
+          required: false
