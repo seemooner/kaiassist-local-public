@@ -12,7 +12,7 @@
 ./scripts/build.ps1 -Sdk $env:ANDROID_HOME # 本机仅装 API 36 时加 -Platform 36
 ```
 
-- 通过条件：全部 JVM 测试、Manifest 基线与 33 项变异检查、21 组设备结果合成夹具与 15 组原生收音夹具均通过；构建输出未签名 APK 且权限仅含清单声明项（无 `INTERNET`、`RECORD_AUDIO`、`REQUEST_INSTALL_PACKAGES`）。
+- 通过条件：全部 JVM 测试、Manifest 基线与 37 项变异检查、21 组设备结果合成夹具与 15 组原生收音夹具均通过；构建输出未签名 APK 且权限仅含清单声明项（无 `INTERNET`、`RECORD_AUDIO`、`REQUEST_INSTALL_PACKAGES`）。
 
 ## 2. 真机验收汇总门禁
 

@@ -1,6 +1,6 @@
 # KaiAssist Local
 
-面向 iQOO 12 / OriginOS 6 的 Android 本地助手桥接项目。当前为 **v1.0.1**（`versionCode 101`）源码发布版，仅提供源码与离线检查脚本，需由用户在本地使用自己的密钥构建并签名。
+面向 iQOO 12 / OriginOS 6 的 Android 本地助手桥接项目。当前已打标签发布版为 **v1.0.1**（`versionCode 101`）；`main` 分支已合入 `v1.1` 界面与架构开发中更新（仅离线验证、待真机回归，清单暂保持 `1.0.1` / `versionCode 101`）。仅提供源码与离线检查脚本，需由用户在本地使用自己的密钥构建并签名。
 
 > **公开版说明与免责声明**：本项目仅在国行 iQOO 12（OriginOS 6 / Android 16，免 Root）实测验证；部分功能依赖 Android 非公开语音接口与 FlClash `0.9.6` 版本锁，系统或第三方应用更新后可能失效；本仓库仅提供源码，需用户自行在本地构建并签名；本项目与 vivo、Google、OpenAI、FlClash、Shizuku 无任何官方关联，请自行评估并遵守相关应用条款与适用法规。
 
@@ -18,7 +18,7 @@
 在仓库根目录运行离线检查与构建（仅在已忽略的 `build/` 生成未签名 APK，不会安装或上传）：
 
 ```powershell
-# 1. 免 SDK 离线回归（JVM 单测、Manifest 33 项变异拒绝、CSV/原生收音夹具与默认路径校验）
+# 1. 免 SDK 离线回归（JVM 单测、Manifest 37 项变异拒绝、CSV/原生收音夹具与默认路径校验）
 ./scripts/check.ps1
 
 # 2. 构建未签名 APK（本机仅装 API 36 时追加 -Platform 36）

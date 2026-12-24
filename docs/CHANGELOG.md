@@ -2,7 +2,13 @@
 
 本文档承接从 `README.md` 迁出的历史开发轮次说明。文中早期快照里的“尚未验证”“待真机验证”均指对应开发轮次当时的状态；已核验的真机结论请以 [验收汇总](ACCEPTANCE-SUMMARY.md) 为准。
 
-## v1.0.2（本地维护分支，未打标签）
+## Unreleased（v1.1 开发中 · 清单暂保持 1.0.1 / versionCode 101）
+
+- 主流程与方案 A 组件隔离（`b1d3201`）：新增 `CircleSettingsActivity`、`BlockedAppsActivity`（启用 `FLAG_SECURE`）、`CircleDemoActivity`（无个人内容示例页，不加 `FLAG_SECURE`）三个非导出 Activity 且零 `<intent-filter>`；清单组件 `17 → 20`，保持 8 个导出组件、5 项权限与零新增外部依赖；`scripts/check-manifest.ps1` 与 `tests/ManifestChecks.ps1` 扩至 37 项变异拒绝。新增共用 `UiTokens`、`UiIcons`、`UiWidgets`、`SetupStepper`、`OverlayResultText`、`BridgeCascade`、`BridgePrefs`；统一 `MasterTile`、`BridgeMonitor`、`BootPolicy` 级联逻辑（关闭小V桥接仅级联 `on`/`mic`/`vtouch`/`pill`，保留 `circle` 与 `DoublePower`）；重构 `HomeActivity`、`BridgeSettings`（首次五步向导配置后自动折叠）、`ThemedActivity`。
+- 其余页面重构（`5218fc8`）：重构 `ShareActivity`（预览优先、手动粘贴与元数据提示、显式剪贴板按钮且 Android 13+ 标记 `EXTRA_IS_SENSITIVE`、预设覆盖二次确认）、结构化 `RecoveryPanel` 与 `FlClash` 诊断弹窗（事实/兼容性/未知项/手动入口分层）、`PrivacyPanel`、`BadgePanel`（停止统计与撤权分离、草稿保存）、`BatteryPanel`（`onStop()` 清除常亮）与只读 `SystemPanel`；新增 `SharePromptPolicy`、`CompatibilityInfo` 纯 Java 逻辑与 `BadgeListener.isConnected()`；JVM 单测扩至 52 个测试类。
+- 当前边界：上述两批改动仅完成离线全量门禁与两轮 Carbon 静态审查，**尚未完成真机 UI/功能回归**，故暂不升至 `1.1.0 (110)`、不打 `v1.1.0` 标签，也不继承旧版真机验收计数。
+
+## v1.0.2（公开主线维护提交，未打标签）
 
 - 修复 Windows PowerShell 5.1 与 PowerShell 7 下单独使用 `-File` 运行 `scripts/check-device-results.ps1 -Template` 与 `scripts/check-native-voice.ps1 -Template` 时因参数默认值 `$PSScriptRoot` 为空导致找不到默认 CSV 的问题；显式传 `-Path ''` 仍报错不回退。
 - 扩展 `tests/DeviceResults.ps1` 与 `tests/NativeVoice.ps1` 覆盖仓内/仓外 `-File` 默认路径、`-RequirePass` 拒绝空白模板与显式空 `-Path` 负例，并启用 `Set-StrictMode -Version Latest`。
