@@ -1,5 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="io.github.seemooner.kaiassistlocal" android:versionCode="101" android:versionName="1.0.1">
+    package="io.github.seemooner.kaiassistlocal" android:versionCode="110" android:versionName="1.1.0">
     <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="34"/>
     <queries><package android:name="com.google.android.googlequicksearchbox"/><package android:name="com.openai.chatgpt"/><package android:name="com.vivo.vtouch"/><package android:name="moe.shizuku.privileged.api"/><package android:name="com.google.android.apps.bard"/><package android:name="com.bbk.launcher2"/><package android:name="com.follow.clash"/></queries>
     <uses-permission android:name="moe.shizuku.manager.permission.API_V23"/>
