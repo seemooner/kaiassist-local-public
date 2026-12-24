@@ -98,6 +98,15 @@ public final class BridgeSettings extends ThemedActivity {
                     refreshSoon();
                 });
         daily.addView(UiWidgets.divider(this, tokens));
+        dismissBox = UiWidgets.switchRow(this, tokens, daily,
+                "自动关闭小V浮层", "默认关闭；优先点击已核验的面板背景，OriginOS 6 建议开启以防小V遮挡",
+                true, (v, on) -> {
+                    if (bindingUi) return;
+                    SharedPreferences.Editor ed = state.edit().putBoolean("dismiss", on);
+                    if (!on) ed.putBoolean("panelBack", false);
+                    ed.apply();
+                });
+        daily.addView(UiWidgets.divider(this, tokens));
         chatBox = UiWidgets.switchRow(this, tokens, daily,
                 "改为打开 ChatGPT 官方应用", "此模式下不唤起悬窗，也不自动点击麦克风，由你在应用内手动发起语音",
                 false, (v, on) -> {
@@ -130,15 +139,6 @@ public final class BridgeSettings extends ThemedActivity {
 
         advBody = new LinearLayout(this);
         advBody.setOrientation(LinearLayout.VERTICAL);
-        advBody.addView(UiWidgets.divider(this, tokens));
-        dismissBox = UiWidgets.switchRow(this, tokens, advBody,
-                "自动关闭小V浮层", "优先点击已核验的面板背景",
-                true, (v, on) -> {
-                    if (bindingUi) return;
-                    SharedPreferences.Editor ed = state.edit().putBoolean("dismiss", on);
-                    if (!on) ed.putBoolean("panelBack", false);
-                    ed.apply();
-                });
         advBody.addView(UiWidgets.divider(this, tokens));
         backBox = UiWidgets.switchRow(this, tokens, advBody,
                 "小V仍遮挡时尝试一次系统返回", "焦点突变时可能误退其他应用，关闭自动关闭会同时停用",
