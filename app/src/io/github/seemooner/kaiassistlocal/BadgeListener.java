@@ -15,6 +15,7 @@ public final class BadgeListener extends NotificationListenerService
     private static final Set<String> sent = new HashSet<>();
     private static BadgeListener current;
     private static boolean connected, fresh;
+    static boolean isConnected() { return connected; }
     private final Handler handler = new Handler(Looper.getMainLooper());
     private SharedPreferences settings;
     private boolean queued;
