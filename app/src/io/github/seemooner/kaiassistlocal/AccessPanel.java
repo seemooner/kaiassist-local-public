@@ -10,6 +10,7 @@ import static io.github.seemooner.kaiassistlocal.ShizukuPolicy.State;
 
 final class AccessPanel {
     private final Activity host;
+    private final UiTokens tokens;
     private final TextView summary;
     private final Button request;
     private static boolean pending;
@@ -21,24 +22,38 @@ final class AccessPanel {
         if (code == REQUEST) { pending=false; refresh(); }
     };
 
-    AccessPanel(Activity a, LinearLayout panel, LinearLayout controls,Runnable changed) {
+    AccessPanel(Activity a, UiTokens tokens, LinearLayout panel, LinearLayout controls, Runnable changed) {
         host=a;
-        summary=new TextView(a);
-        panel.addView(summary);
-        request=button(panel,"申请 Shizuku 授权",() -> UiGuards.protect(new AlertDialog.Builder(host)
-                .setTitle("允许申请 Shizuku 权限？")
-                .setMessage("基础桥接无需此权限。授权会让应用具备更高系统访问能力。本版本只检查授权状态，不执行 shell。")
-                .setNegativeButton("取消",null).setPositiveButton("申请",(d,w)->ask()).show(),true));
-        button(panel,"添加助手桌面快捷方式",this::pinAssistant);
-        button(panel,"刷新诊断",this::refresh);
-        button(panel,"打开系统无障碍设置",() -> UiGuards.openSettings(
-                host,new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS),"请手动打开系统无障碍设置"));
+        this.tokens=tokens;
         controls.setOrientation(LinearLayout.VERTICAL);
         button(controls,"启动前台桥接通知",() -> { monitor(); changed.run(); });
+        UiWidgets.addGap(host,controls,8);
         button(controls,"停止前台通知（保留桥接）",() -> {
             host.stopService(new Intent(host,BridgeMonitor.class));
             changed.run();
         });
+        UiWidgets.addGap(host,panel,10);
+        LinearLayout summaryBox=new LinearLayout(host);
+        summaryBox.setBackground(UiWidgets.rounded(host,tokens.surfaceSoft,tokens.divider,12));
+        summaryBox.setPadding(UiWidgets.dp(host,12),UiWidgets.dp(host,10),UiWidgets.dp(host,12),UiWidgets.dp(host,10));
+        summary=new TextView(host);
+        summary.setTextSize(13);
+        summary.setTextColor(tokens.base.muted);
+        summary.setLineSpacing(UiWidgets.dp(host,2),1f);
+        summaryBox.addView(summary);
+        panel.addView(summaryBox);
+        UiWidgets.addGap(host,panel,10);
+        request=button(panel,"申请 Shizuku 授权",() -> UiGuards.protect(new AlertDialog.Builder(host)
+                .setTitle("允许申请 Shizuku 权限？")
+                .setMessage("基础桥接无需此权限。授权会让应用具备更高系统访问能力。本版本只检查授权状态，不执行 shell。")
+                .setNegativeButton("取消",null).setPositiveButton("申请",(d,w)->ask()).show(),true));
+        UiWidgets.addGap(host,panel,8);
+        button(panel,"添加助手桌面快捷方式",this::pinAssistant);
+        UiWidgets.addGap(host,panel,8);
+        button(panel,"刷新诊断",this::refresh);
+        UiWidgets.addGap(host,panel,8);
+        button(panel,"打开系统无障碍设置",() -> UiGuards.openSettings(
+                host,new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS),"请手动打开系统无障碍设置"));
         Shizuku.addBinderReceivedListener(received);
         Shizuku.addBinderDeadListener(dead);
         Shizuku.addRequestPermissionResultListener(result);
@@ -50,12 +65,9 @@ final class AccessPanel {
         Shizuku.removeRequestPermissionResultListener(result);
     }
 
-    private Button button(LinearLayout panel,String text,Runnable action) {
-        Button b=new Button(host);
-        b.setText(text);
-        b.setFilterTouchesWhenObscured(true);
-        b.setOnClickListener(v -> action.run());
-        panel.addView(b);
+    private Button button(LinearLayout target,String text,Runnable action) {
+        Button b=UiWidgets.secondaryButton(host,tokens,text,action);
+        target.addView(b);
         return b;
     }
     private void toast(String text) { Toast.makeText(host,text,Toast.LENGTH_LONG).show(); }
@@ -81,7 +93,7 @@ final class AccessPanel {
     void refresh() {
         if (host.isDestroyed()) return;
         if (pending && android.os.SystemClock.elapsedRealtime()-requestedAt > 60000) pending=false;
-        request.setEnabled(false);
+        boolean canRequest=false;
         String label;
         try {
             State state=read();
@@ -92,9 +104,11 @@ final class AccessPanel {
                 case DENIED: label="已拒绝或版本不支持"; break;
                 default: label=installed(BridgeProvider.MANAGER_APPLICATION_ID)?"签名未通过，已禁用":"未安装";
             }
-            request.setEnabled(state==State.REQUESTABLE && !pending);
+            canRequest=state==State.REQUESTABLE && !pending;
         } catch (RuntimeException e) { label="暂时不可用"; }
-        summary.setText("首次使用：选择助手 → 手动授权无障碍 → 启用桥接。\nGoogle 应用"
+        request.setEnabled(canRequest);
+        request.setTextColor(canRequest ? tokens.base.ink : tokens.base.muted);
+        summary.setText("首次使用：选择助手 → 手动授权无障碍 → 启用桥接。\nGoogle 应用 "
                 + identity("com.google.android.googlequicksearchbox")
                 + " · Gemini " + identity("com.google.android.apps.bard")
                 + " · ChatGPT " + identity("com.openai.chatgpt")

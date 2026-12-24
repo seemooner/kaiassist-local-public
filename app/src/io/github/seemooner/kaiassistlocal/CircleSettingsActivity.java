@@ -2,6 +2,7 @@ package io.github.seemooner.kaiassistlocal;
 
 import android.app.AlertDialog;
 import android.content.*;
+import android.graphics.Typeface;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.view.*;
@@ -16,6 +17,7 @@ public final class CircleSettingsActivity extends ThemedActivity {
     private Switch circleBox, pillBox, raisedBox, powerBox, touchBox;
     private TextView posValue;
     private UiWidgets.PillPreview preview;
+    private final Button[] sideButtons = new Button[SIDES.length];
     private Button learnBtn;
     private boolean bindingUi;
 
@@ -122,6 +124,7 @@ public final class CircleSettingsActivity extends ThemedActivity {
                 state.edit().putInt("pillSide", side).apply();
                 updatePreview();
             });
+            sideButtons[i] = btn;
             LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
                     0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
             if (i > 0) blp.leftMargin = dp(6);
@@ -237,6 +240,7 @@ public final class CircleSettingsActivity extends ThemedActivity {
             raisedBox.setChecked(state.getBoolean("raisedPill", false));
             powerBox.setEnabled(circle);
             powerBox.setChecked(circle && DoublePower.enabled(this));
+            touchBox.setEnabled(circle && master);
             touchBox.setChecked(state.getBoolean("vtouch", false) && circle && master);
         } finally {
             bindingUi = false;
@@ -249,6 +253,19 @@ public final class CircleSettingsActivity extends ThemedActivity {
         boolean raised = state.getBoolean("raisedPill", false);
         preview.update(this, side, raised);
         posValue.setText("当前位置：" + SIDES[side] + " · " + (raised ? "上移一档" : "默认高度"));
+        for (int i = 0; i < sideButtons.length; i++) {
+            Button btn = sideButtons[i];
+            if (btn == null) continue;
+            boolean active = i == side;
+            btn.setBackground(UiWidgets.ripple(this,
+                    active ? tokens.okBg : tokens.surfaceSoft,
+                    active ? tokens.base.accent : tokens.divider,
+                    UiTokens.BTN_RADIUS, tokens.ripple));
+            btn.setTextColor(active ? tokens.okInk : tokens.base.ink);
+            btn.setTypeface(active ? Typeface.create("sans-serif-medium", 0) : Typeface.DEFAULT);
+            btn.setSelected(active);
+            btn.setContentDescription(SIDES[i]);
+        }
     }
 
     private void startCalibration() {

@@ -162,7 +162,7 @@ public final class BridgeSettings extends ThemedActivity {
                 });
         advBody.addView(UiWidgets.divider(this, tokens));
         advBody.addView(UiWidgets.actionRow(this, tokens, null,
-                "小V 唤醒诊断（仅内存，2 分钟）", "仅记录窗口类名、事件类型、延迟分组与处理阶段；再次点击清空", null, false,
+                "小V 唤醒诊断（仅内存，2 分钟）", "仅记录窗口类名、事件类型、延迟分组与处理阶段；再次点击清空", null, true,
                 () -> {
                     if (BridgeService.trace.active(android.os.SystemClock.elapsedRealtime())) {
                         BridgeService.clearTrace();
@@ -193,7 +193,7 @@ public final class BridgeSettings extends ThemedActivity {
         accessWrap.setPadding(dp(14), dp(4), dp(14), dp(14));
         LinearLayout controls = new LinearLayout(this);
         accessWrap.addView(controls);
-        access = new AccessPanel(this, accessWrap, controls, () -> {
+        access = new AccessPanel(this, tokens, accessWrap, controls, () -> {
             reconcileUi();
             refreshSoon();
         });
