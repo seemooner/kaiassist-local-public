@@ -26,9 +26,7 @@ public final class MasterTile extends TileService {
         super.onClick();
         if (isLocked()) return;
         boolean on = !settings().getBoolean("on",false);
-        SharedPreferences.Editor editor = settings().edit().putBoolean("on",on);
-        if (!on) editor.putBoolean("mic",false).putBoolean("vtouch",false).putBoolean("pill",false);
-        editor.apply();
+        BridgePrefs.setMasterEnabled(this, on);
         update();
         if (on && !BridgeService.connected)
             Toast.makeText(this,"桥接开关已打开，仍需连接无障碍服务",Toast.LENGTH_SHORT).show();

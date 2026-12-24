@@ -18,6 +18,9 @@
             </intent-filter>
         </activity>
         <activity android:name=".BridgeSettings" android:exported="false"/>
+        <activity android:name=".CircleSettingsActivity" android:exported="false"/>
+        <activity android:name=".BlockedAppsActivity" android:exported="false"/>
+        <activity android:name=".CircleDemoActivity" android:exported="false"/>
         <activity android:name=".HomeActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>

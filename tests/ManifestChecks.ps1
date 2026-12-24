@@ -81,4 +81,10 @@ Assert-Rejected 'broad queries intent' $extra $bridge
 Reject-Attribute 'BridgeProvider authority changed' $true '/manifest/application/provider[@a:name=".BridgeProvider"]' 'authorities' 'other.shizuku'
 Reject-Attribute 'BridgeProvider multiprocess enabled' $true '/manifest/application/provider[@a:name=".BridgeProvider"]' 'multiprocess' 'true'
 Reject-Attribute 'BridgeMonitor foregroundServiceType changed' $true '/manifest/application/service[@a:name=".BridgeMonitor"]' 'foregroundServiceType' 'mediaProjection'
+Reject-Attribute 'CircleSettingsActivity exported' $true '/manifest/application/activity[@a:name=".CircleSettingsActivity"]' 'exported' 'true'
+Reject-Attribute 'BlockedAppsActivity exported' $true '/manifest/application/activity[@a:name=".BlockedAppsActivity"]' 'exported' 'true'
+Reject-Attribute 'CircleDemoActivity exported' $true '/manifest/application/activity[@a:name=".CircleDemoActivity"]' 'exported' 'true'
+$extra = $manifest.Replace('<activity android:name=".BlockedAppsActivity" android:exported="false"/>',
+    '<activity android:name=".BlockedAppsActivity" android:exported="false"><intent-filter><action android:name="android.intent.action.MAIN"/></intent-filter></activity>')
+Assert-Rejected 'BlockedAppsActivity intent-filter added' $extra $bridge
 Write-Output "ManifestChecks: 1 baseline passed; $script:rejected mutations rejected"

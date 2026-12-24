@@ -8,6 +8,7 @@ import android.widget.*;
 
 abstract class ThemedActivity extends Activity {
     Palette colors;
+    UiTokens tokens;
     int mode;
 
     @Override protected void onCreate(Bundle state) {
@@ -15,6 +16,7 @@ abstract class ThemedActivity extends Activity {
         boolean night = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
                 == Configuration.UI_MODE_NIGHT_YES;
         colors = new Palette(mode,night);
+        tokens = new UiTokens(colors);
         boolean home = this instanceof HomeActivity;
         setTheme(home ? (colors.dark ? android.R.style.Theme_Material_NoActionBar
                         : android.R.style.Theme_Material_Light_NoActionBar)

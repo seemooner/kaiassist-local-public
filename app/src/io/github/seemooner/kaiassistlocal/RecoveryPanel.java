@@ -9,7 +9,7 @@ import android.provider.Settings;
 import android.widget.Toast;
 
 final class RecoveryPanel {
-    private static Boolean enabled(Activity a) {
+    static Boolean accessibilityEnabled(Context a) {
         try {
             String list = Settings.Secure.getString(a.getContentResolver(),Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
             if (list == null) return null;
@@ -24,7 +24,7 @@ final class RecoveryPanel {
         if (on && BridgeService.configurationFailed) return "桥接配置失败，请到桥接页重试";
         if (on && BridgeService.configuring) return "无障碍正在恢复配置，请稍后刷新";
         boolean connected = BridgeService.connected;
-        switch (RecoveryPolicy.link(on,connected,on && !connected ? enabled(a) : null)) {
+        switch (RecoveryPolicy.link(on,connected,on && !connected ? accessibilityEnabled(a) : null)) {
             case OFF: return "小V桥接已关闭";
             case CONNECTED: return "小V桥接已连接";
             case DISABLED: return "无障碍未启用，请检查系统设置";
@@ -41,14 +41,8 @@ final class RecoveryPanel {
         return label+" · Google 已配置\n"+observation();
     }
 
-    private static String observation() {
-        switch (BridgeService.overlay.read(SystemClock.elapsedRealtime())) {
-            case REJECTED: return "上次悬窗请求未获接受，请检查助手设置";
-            case PENDING: return "已请求悬窗，5 秒后可刷新诊断";
-            case UNCONFIRMED: return "上次未检测到悬窗，请手动验证";
-            case OBSERVED: return "最近观察到 Gemini 悬窗事件";
-            default: return "悬窗状态待验证";
-        }
+    static String observation() {
+        return OverlayResultText.fromObservation(BridgeService.overlay.read(SystemClock.elapsedRealtime()));
     }
 
     static String battery(Activity a) {

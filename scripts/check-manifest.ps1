@@ -101,6 +101,9 @@ $expected = @(
     'activity:DoublePower:true:'
     'activity:AssistantShortcut:true:'
     'activity:BridgeSettings:false:'
+    'activity:CircleSettingsActivity:false:'
+    'activity:BlockedAppsActivity:false:'
+    'activity:CircleDemoActivity:false:'
     'activity:CircleRequest:false:'
     'activity:BatteryPanel:false:'
     'activity:BadgePanel:false:'
@@ -122,6 +125,9 @@ $actual = @(foreach ($node in $app.SelectNodes('activity|activity-alias|service|
     $exported = $node.GetAttribute('exported', $android)
     $permission = $node.GetAttribute('permission', $android)
     Require ($short -cmatch '^[A-Za-z]+$' -and $exported -cin @('true', 'false')) 'component fields'
+    if ($node.LocalName -ceq 'activity' -and $exported -ceq 'false') {
+        Require ($node.SelectNodes('intent-filter').Count -eq 0) 'private activity intent-filter'
+    }
     if ($short -ceq 'DoublePower') {
         Require ($node.GetAttribute('enabled', $android) -ceq 'false') 'DoublePower enabled'
     }
@@ -171,4 +177,4 @@ foreach ($attribute in $bridge.Attributes) {
     }
 }
 Require ($bridge.GetAttribute('canRetrieveWindowContent',$android) -ceq 'true') 'bridge window capability'
-Write-Output 'Manifest checks passed: 5 permissions, 17 components, 7 packages, 2 events.'
+Write-Output 'Manifest checks passed: 5 permissions, 20 components, 7 packages, 2 events.'

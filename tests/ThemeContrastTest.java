@@ -55,6 +55,18 @@ public final class ThemeContrastTest {
                 0xff00ffff, 0xffff00ff, 0xffffff00, 0xff713273, 0xff82836f}) {
             assertBestText(background);
         }
+        for (int mode : new int[] {1, 2}) {
+            UiTokens t = new UiTokens(new Palette(mode, mode == 2));
+            check(ThemeContrast.ratio(t.base.ink, t.surface) >= 4.5, "ink on surface " + mode);
+            check(ThemeContrast.ratio(t.base.ink, t.base.paper) >= 4.5, "ink on paper " + mode);
+            check(ThemeContrast.ratio(t.base.muted, t.surface) >= 4.5, "muted on surface " + mode);
+            check(ThemeContrast.ratio(t.base.muted, t.surfaceSoft) >= 4.5, "muted on surfaceSoft " + mode);
+            check(ThemeContrast.ratio(t.base.accent, t.surface) >= 4.5, "accent on surface " + mode);
+            check(ThemeContrast.ratio(t.base.onAccent, t.base.accent) >= 4.5, "onAccent on accent " + mode);
+            check(ThemeContrast.ratio(t.okInk, t.okBg) >= 4.5, "okInk on okBg " + mode);
+            check(ThemeContrast.ratio(t.warnInk, t.warnBg) >= 4.5, "warnInk on warnBg " + mode);
+            check(ThemeContrast.ratio(t.errInk, t.errBg) >= 4.5, "errInk on errBg " + mode);
+        }
         System.out.println("ThemeContrastTest: " + checks + " checks passed");
     }
 

@@ -21,7 +21,7 @@ final class BootPolicy {
         SharedPreferences.Editor update = prefs.edit();
         if (current >= 0) update.putInt("lastBoot",current);
         if (pause || action == RecoveryPolicy.Boot.PAUSE) {
-            update.putBoolean("on",false).putBoolean("mic",false).putBoolean("vtouch",false).putBoolean("pill",false);
+            BridgePrefs.applyPause(c.getApplicationContext(), update);
         }
         update.apply();
     }

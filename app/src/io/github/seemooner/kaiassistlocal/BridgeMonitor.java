@@ -21,8 +21,7 @@ public final class BridgeMonitor extends Service implements SharedPreferences.On
     @Override public int onStartCommand(Intent intent,int flags,int id) {
         if (intent == null || "stop".equals(intent.getAction())) {
             if (intent != null) {
-                prefs.edit().putBoolean("on",false).putBoolean("mic",false)
-                        .putBoolean("vtouch",false).putBoolean("pill",false).apply();
+                BridgePrefs.setMasterEnabled(this, false);
             }
             running = false;
             stopSelf();
