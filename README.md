@@ -1,6 +1,6 @@
 # KaiAssist Local
 
-面向 iQOO 12 / OriginOS 6 的 Android 本地助手桥接项目。当前为 **v1.1.0**（`versionCode 110`）源码发布版，仅提供源码与离线检查脚本，需由用户在本地使用自己的密钥构建并签名。
+面向 iQOO 12 / OriginOS 6 的 Android 本地助手桥接项目。当前为 **v1.2.0**（`versionCode 120`）源码发布版，仅提供源码与离线检查脚本，需由用户在本地使用自己的密钥构建并签名。
 
 > **公开版说明与免责声明**：本项目仅在国行 iQOO 12（OriginOS 6 / Android 16，免 Root）实测验证；部分功能依赖 Android 非公开语音接口与 FlClash `0.9.6` 版本锁，系统或第三方应用更新后可能失效；本仓库仅提供源码，需用户自行在本地构建并签名；本项目与 vivo、Google、OpenAI、FlClash、Shizuku 无任何官方关联，请自行评估并遵守相关应用条款与适用法规。
 

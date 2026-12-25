@@ -2,6 +2,14 @@
 
 本文档承接从 `README.md` 迁出的历史开发轮次说明。文中早期快照里的“尚未验证”“待真机验证”均指对应开发轮次当时的状态；已核验的真机结论请以 [验收汇总](ACCEPTANCE-SUMMARY.md) 为准。
 
+## v1.2.0（versionCode 120）
+
+- 诊断与布局收口（`68eefc2`）：新增 `OverlayResultText.needsAssistantReset()` 与重置引导文案，`RecoveryPanel` 顶部增加风险横幅并置顶助手重置入口；新增 `UiTokens.MAX_CONTENT_DP = 640` 横屏居中约束与 `UiWidgets.setSwitchEnabled` 禁用态视觉统一；优化 `BridgeSettings` 与 `CircleSettingsActivity` 窄屏换行、折叠箭头与开关对称禁用；`BadgePanel` 与 `BlockedAppsActivity` 保留 `setSaveEnabled(false)` 防旋转误脏；扩充 `OverlayResultTextTest`（38 项）与 `ThemeContrastTest`（843 项）。
+- 移除 Gemini 修图并收敛导出面（`847844a`）：删除 `ShareActivity`、`PhotoProvider`、`PhotoBytes`、`PhotoAccess`、`ShareInputPolicy`、`SharePromptPolicy` 及 4 组修图单测；清理 `HomeActivity`、`UiIcons`、`ErrorHistory`（安全忽略旧版 `PHOTO` 历史记录）与 `PrivacyPanel` 中的修图及 `PHOTO` 分支；导出组件从 8 减至 7，保持 5 项权限与零新增外部依赖。
+- 全局 `NoActionBar` 与独立工具/设置/恢复页（`f322854`）：`ThemedActivity` 子类统一切换为无系统标题栏；`UiIcons` 新增 10 枚 Canvas 线性图标；`UiWidgets` 新增 `pageHeader`、`iconBadge`、`kvRow`、`metricTile`、`statusPillRow`、`segmentedControl` 并升级 `actionRow`；新增三个非导出 Activity（`ToolsActivity`、`SettingsActivity` 含 `FLAG_SECURE`、`RecoveryActivity` 含 `FLAG_SECURE`），`FlClash.buildSection` 嵌入设置页（不改 `FlClash.request()`）；`HomeActivity` 精简为「小V 桥接 / 画圈搜索」双核心入口与「工具 / 设置」双枢纽并支持主题变更 `recreate()`；清单共 21 组件（7 导出 / 14 私有），`tests/ManifestChecks.ps1` 扩至 39 项变异拒绝。
+- 子面板审美重构与统一返回栏（`d4be859`）：`BatteryReading` 补齐快照解析并重构 `BatteryPanel`（大字电量/胶囊/进度条/温压双列卡片）、`SystemPanel`（3 张 `kvRow` 卡片）、`PrivacyPanel`（本地徽章、`statusPillRow` 与结构化错误列表）、`BadgePanel`（`kvRow` 状态与填充圆角输入框）；为 `BridgeSettings`、`CircleSettingsActivity`、`BlockedAppsActivity`（保留 `FLAG_SECURE`）、`CircleDemoActivity`（不加 `FLAG_SECURE`）统一接入 `pageHeader`；同步 `README.md`、`SECURITY.md` 与 `docs/RELEASE-CHECKLIST.md`。
+- 通过全项离线门禁（48 组 JVM 单测、39 项 Manifest 变异、21 组设备结果与 15 组原生收音夹具、26 项 `VerifyApk` 夹具）、Carbon M1–M3 终审（`APPROVED`，0 阻塞）及用户 iQOO 12 正式签名包真机观感核验（详见 [验收汇总](ACCEPTANCE-SUMMARY.md)）；不合并旧版全量计数。
+
 ## v1.1.0（versionCode 110）
 
 - 主流程与方案 A 组件隔离（`b1d3201`）：新增 `CircleSettingsActivity`、`BlockedAppsActivity`（启用 `FLAG_SECURE`）、`CircleDemoActivity`（无个人内容示例页，不加 `FLAG_SECURE`）三个非导出 Activity 且零 `<intent-filter>`；清单组件 `17 → 20`，保持 8 个导出组件、5 项权限与零新增外部依赖；`scripts/check-manifest.ps1` 与 `tests/ManifestChecks.ps1` 扩至 37 项变异拒绝。新增共用 `UiTokens`、`UiIcons`、`UiWidgets`、`SetupStepper`、`OverlayResultText`、`BridgeCascade`、`BridgePrefs`；统一 `MasterTile`、`BridgeMonitor`、`BootPolicy` 级联逻辑（关闭小V桥接仅级联 `on`/`mic`/`vtouch`/`pill`，保留 `circle` 与 `DoublePower`）；重构 `HomeActivity`、`BridgeSettings`（首次五步向导配置后自动折叠）、`ThemedActivity`。
