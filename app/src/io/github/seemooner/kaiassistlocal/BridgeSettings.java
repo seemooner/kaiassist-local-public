@@ -57,7 +57,7 @@ public final class BridgeSettings extends ThemedActivity {
         UiWidgets.addGap(this, panel, UiTokens.GAP);
         LinearLayout quick = UiWidgets.card(this, tokens);
         quick.addView(UiWidgets.actionRow(this, tokens, null,
-                "打开 Gemini 应用", "仅打开已校验签名的应用，不唤起悬窗或自动收音", null, true,
+                "打开 Gemini 应用", "仅打开已校验应用，不唤起悬窗或自动收音", null, true,
                 () -> startActivity(new Intent(this, AssistantShortcut.class)
                         .setAction(Intent.ACTION_MAIN).putExtra("chat", false))));
         quick.addView(UiWidgets.divider(this, tokens));
@@ -243,7 +243,7 @@ public final class BridgeSettings extends ThemedActivity {
 
     private void updateAdvVisibility() {
         advBody.setVisibility(advExpanded ? View.VISIBLE : View.GONE);
-        advToggle.setText("高级设置（默认关闭）" + (advExpanded ? " · 收起" : " · 展开"));
+        advToggle.setText("高级设置（默认关闭）" + (advExpanded ? " · 收起 ▴" : " · 展开 ▾"));
     }
 
     private void reconcileUi() {
@@ -267,9 +267,9 @@ public final class BridgeSettings extends ThemedActivity {
             masterBox.setChecked(on);
             chatBox.setChecked(chatgpt);
             dismissBox.setChecked(dismiss);
-            backBox.setEnabled(dismiss);
+            UiWidgets.setSwitchEnabled(backBox, dismiss);
             backBox.setChecked(dismiss && back);
-            micBox.setEnabled(on && !chatgpt);
+            UiWidgets.setSwitchEnabled(micBox, on && !chatgpt);
             micBox.setChecked(on && !chatgpt && mic);
             resumeBox.setChecked(resume);
         } finally {
@@ -290,7 +290,7 @@ public final class BridgeSettings extends ThemedActivity {
 
         boolean showGuide = guideOverride != null ? guideOverride : !snap.guideCollapsedByDefault;
         guideToggle.setText((snap.configured ? "配置步骤（已完成）" : "配置步骤")
-                + (showGuide ? " · 收起" : " · 展开"));
+                + (showGuide ? " · 收起 ▴" : " · 展开 ▾"));
         guideBody.setVisibility(showGuide ? View.VISIBLE : View.GONE);
         guideBody.removeAllViews();
         if (showGuide) {

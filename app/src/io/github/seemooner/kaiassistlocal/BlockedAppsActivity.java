@@ -44,6 +44,7 @@ public final class BlockedAppsActivity extends ThemedActivity {
 
         editor = new EditText(this);
         editor.setId(android.R.id.edit);
+        editor.setSaveEnabled(false);
         editor.setHint("com.example.app");
         editor.setMinLines(5);
         editor.setGravity(Gravity.TOP | Gravity.START);

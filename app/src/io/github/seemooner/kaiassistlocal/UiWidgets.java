@@ -46,8 +46,19 @@ final class UiWidgets {
         scroll.setId(android.R.id.list);
         scroll.setFillViewport(false);
         if (filterObscured) scroll.setFilterTouchesWhenObscured(true);
-        scroll.addView(child);
+        int sw = c.getResources().getConfiguration().screenWidthDp;
+        if (UiTokens.constrainWidth(sw)) {
+            scroll.addView(child, new FrameLayout.LayoutParams(
+                    dp(c, UiTokens.MAX_CONTENT_DP), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL));
+        } else {
+            scroll.addView(child);
+        }
         return scroll;
+    }
+
+    static void setSwitchEnabled(Switch sw, boolean enabled) {
+        sw.setEnabled(enabled);
+        sw.setAlpha(enabled ? 1f : 0.45f);
     }
 
     static void addGap(Context c, LinearLayout parent, int heightDp) {

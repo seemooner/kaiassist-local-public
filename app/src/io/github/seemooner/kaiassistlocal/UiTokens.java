@@ -8,6 +8,11 @@ final class UiTokens {
     static final int BTN_RADIUS = 12;
     static final int MIN_TOUCH_DP = 48;
     static final int MIN_ROW_DP = 52;
+    static final int MAX_CONTENT_DP = 640;
+
+    static boolean constrainWidth(int screenWidthDp) {
+        return screenWidthDp > MAX_CONTENT_DP;
+    }
 
     final Palette base;
     final int surface, surfaceSoft, divider;

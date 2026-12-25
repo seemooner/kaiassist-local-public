@@ -40,7 +40,7 @@ public final class CircleSettingsActivity extends ThemedActivity {
 
         LinearLayout masterCard = UiWidgets.card(this, tokens);
         circleBox = UiWidgets.switchRow(this, tokens, masterCard,
-                "启用画圈搜索", "关闭时同步停用双击电源、长按搜索条与智慧识屏",
+                "启用画圈搜索", "关闭时停用双击电源、搜索条与智慧识屏",
                 true, (v, on) -> {
                     if (bindingUi) return;
                     BridgePrefs.setCircleEnabled(this, on);
@@ -236,11 +236,12 @@ public final class CircleSettingsActivity extends ThemedActivity {
         bindingUi = true;
         try {
             circleBox.setChecked(circle);
+            UiWidgets.setSwitchEnabled(pillBox, circle && master);
             pillBox.setChecked(state.getBoolean("pill", false) && circle && master);
             raisedBox.setChecked(state.getBoolean("raisedPill", false));
-            powerBox.setEnabled(circle);
+            UiWidgets.setSwitchEnabled(powerBox, circle);
             powerBox.setChecked(circle && DoublePower.enabled(this));
-            touchBox.setEnabled(circle && master);
+            UiWidgets.setSwitchEnabled(touchBox, circle && master);
             touchBox.setChecked(state.getBoolean("vtouch", false) && circle && master);
         } finally {
             bindingUi = false;

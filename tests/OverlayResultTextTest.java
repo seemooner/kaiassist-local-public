@@ -26,6 +26,13 @@ public final class OverlayResultTextTest {
         check(!OverlayResultText.fromObservation(null).isEmpty(), "null observation text");
         check(OverlayResultText.fromRequestName("ACCEPTED").contains("未弹出"), "ACCEPTED must not overclaim display");
         check(OverlayResultText.fromObservation(OverlayObservation.State.OBSERVED).contains("悬窗"), "OBSERVED wording");
+        check(OverlayResultText.fromObservation(OverlayObservation.State.UNCONFIRMED).contains("重置默认数字助理"), "UNCONFIRMED reset guidance");
+        check(OverlayResultText.needsAssistantReset(OverlayObservation.State.REJECTED), "REJECTED needs reset");
+        check(OverlayResultText.needsAssistantReset(OverlayObservation.State.UNCONFIRMED), "UNCONFIRMED needs reset");
+        check(!OverlayResultText.needsAssistantReset(OverlayObservation.State.NONE), "NONE no reset");
+        check(!OverlayResultText.needsAssistantReset(OverlayObservation.State.PENDING), "PENDING no reset");
+        check(!OverlayResultText.needsAssistantReset(OverlayObservation.State.OBSERVED), "OBSERVED no reset");
+        check(!OverlayResultText.needsAssistantReset(null), "null no reset");
         System.out.println("OverlayResultTextTest: " + checks + " checks passed");
     }
 }

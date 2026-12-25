@@ -89,10 +89,19 @@ final class RecoveryPanel {
         boolean chatOk = AppTrust.trusted(a, "com.openai.chatgpt");
         UiTokens t = tokensFor(a);
 
+        OverlayObservation.State obs = BridgeService.overlay.read(SystemClock.elapsedRealtime());
+        boolean resetSuggested = !chatgpt && googleSelected && OverlayResultText.needsAssistantReset(obs);
+
         LinearLayout content = new LinearLayout(a);
         content.setOrientation(LinearLayout.VERTICAL);
         int pad = UiWidgets.dp(a, 14);
         content.setPadding(pad, UiWidgets.dp(a, 8), pad, pad);
+
+        if (resetSuggested) {
+            content.addView(UiWidgets.riskBanner(a, t,
+                    "悬窗未响应排查：Google 或 Gemini 更新后，系统语音服务偶发卡死。可点击下方「Google 已配置但没有悬窗」，手动将默认数字助理切换一次「Google → 无 → Google」后返回复测。"));
+            UiWidgets.addGap(a, content, 8);
+        }
 
         content.addView(UiWidgets.sectionTitle(a, t, "已观察到的事实"));
         LinearLayout facts = UiWidgets.card(a, t);
@@ -132,21 +141,29 @@ final class RecoveryPanel {
         content.addView(UiWidgets.sectionTitle(a, t, "可选手动操作"));
         LinearLayout actions = UiWidgets.card(a, t);
         AlertDialog[] holder = new AlertDialog[1];
-        actions.addView(UiWidgets.actionRow(a, t, null,
+        android.view.View accRow = UiWidgets.actionRow(a, t, null,
                 "检查无障碍连接", "前往系统无障碍设置核对授权", null, true, () -> {
                     if (holder[0] != null) holder[0].dismiss();
                     explain(a, "检查无障碍连接",
                             "在已下载的服务中检查 KaiAssist Local。无障碍可查看限定窗口内容，仅在信任时授权。系统重连后返回首页复查。",
                             new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
-                }));
-        actions.addView(UiWidgets.divider(a, t));
-        actions.addView(UiWidgets.actionRow(a, t, null,
+                });
+        android.view.View resetRow = UiWidgets.actionRow(a, t, null,
                 "Google 已配置但没有悬窗", "查看手动重置默认数字助理步骤", null, true, () -> {
                     if (holder[0] != null) holder[0].dismiss();
                     explain(a, "Google 已配置但没有悬窗",
                             "先在桥接页单独测试悬窗。若更新后无响应，记下原助手并确认可恢复后，手动将默认数字助理临时设为无，再选回 Google。切换会中断助手，请复核相关设置后回到桥接页复测。",
                             new Intent(Settings.ACTION_VOICE_INPUT_SETTINGS));
-                }));
+                });
+        if (resetSuggested) {
+            actions.addView(resetRow);
+            actions.addView(UiWidgets.divider(a, t));
+            actions.addView(accRow);
+        } else {
+            actions.addView(accRow);
+            actions.addView(UiWidgets.divider(a, t));
+            actions.addView(resetRow);
+        }
         actions.addView(UiWidgets.divider(a, t));
         actions.addView(UiWidgets.actionRow(a, t, null,
                 "OriginOS 后台与自启动", "前往应用详情检查系统后台策略", null, true, () -> {

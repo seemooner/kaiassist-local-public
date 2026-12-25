@@ -67,6 +67,13 @@ public final class ThemeContrastTest {
             check(ThemeContrast.ratio(t.warnInk, t.warnBg) >= 4.5, "warnInk on warnBg " + mode);
             check(ThemeContrast.ratio(t.errInk, t.errBg) >= 4.5, "errInk on errBg " + mode);
         }
+        check(UiTokens.MAX_CONTENT_DP == 640, "MAX_CONTENT_DP");
+        for (int w : new int[] {320, 360, 412, 640}) {
+            check(!UiTokens.constrainWidth(w), "no width clamp at " + w);
+        }
+        for (int w : new int[] {641, 800, 1024}) {
+            check(UiTokens.constrainWidth(w), "width clamp at " + w);
+        }
         System.out.println("ThemeContrastTest: " + checks + " checks passed");
     }
 

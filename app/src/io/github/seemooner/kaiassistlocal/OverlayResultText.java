@@ -4,15 +4,19 @@ package io.github.seemooner.kaiassistlocal;
 final class OverlayResultText {
     private OverlayResultText() {}
 
+    static boolean needsAssistantReset(OverlayObservation.State state) {
+        return state == OverlayObservation.State.REJECTED || state == OverlayObservation.State.UNCONFIRMED;
+    }
+
     static String fromObservation(OverlayObservation.State state) {
         if (state == null) return "悬窗状态待验证";
         switch (state) {
             case REJECTED:
-                return "上次悬窗请求未被系统接受，请核查默认数字助理设置";
+                return "上次悬窗请求未被系统接受，请打开诊断核查或重置默认数字助理";
             case PENDING:
                 return "已发起悬窗请求，请观察是否弹出，5 秒后可刷新状态";
             case UNCONFIRMED:
-                return "请求已接受，但 5 秒内未观察到悬窗，请打开诊断排查";
+                return "请求已接受，但 5 秒内未观察到悬窗；如近期更新过 Google/Gemini，请打开诊断按指引重置默认数字助理";
             case OBSERVED:
                 return "近期已观察到 Google 助手悬窗事件";
             default:
@@ -24,7 +28,7 @@ final class OverlayResultText {
         if (resultName == null) return "请求结果未知，请以实际画面为准";
         switch (resultName) {
             case "ACCEPTED":
-                return "系统已接受悬窗请求，5 秒内未弹出时请打开诊断排查";
+                return "系统已接受悬窗请求；若 5 秒内未弹出，请打开诊断检查默认数字助理";
             case "REJECTED":
                 return "系统未接受本次悬窗请求，请检查默认数字助理设置";
             case "LOCKED":

@@ -56,6 +56,7 @@ public final class BadgePanel extends ThemedActivity {
 
         names = new EditText(this);
         names.setId(android.R.id.edit);
+        names.setSaveEnabled(false);
         names.setInputType(InputType.TYPE_CLASS_TEXT
                 | InputType.TYPE_TEXT_FLAG_MULTI_LINE
                 | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
