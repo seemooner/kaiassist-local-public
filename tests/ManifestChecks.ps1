@@ -66,8 +66,6 @@ Assert-Rejected 'extra accessibility event' $manifest $extra
 Reject-Attribute 'all accessibility events' $false '/accessibility-service' 'accessibilityEventTypes' 'typeAllMask'
 Assert-Rejected 'malformed XML' '<manifest SYNTHETIC_MARKER' $bridge
 Assert-Rejected 'DTD is forbidden' ('<!DOCTYPE manifest>' + $manifest) $bridge
-Reject-Attribute 'photo exported' $true '/manifest/application/provider[@a:name=".PhotoProvider"]' 'exported' 'true'
-Reject-Attribute 'photo authority changed' $true '/manifest/application/provider[@a:name=".PhotoProvider"]' 'authorities' 'other'
 Reject-Attribute 'debugging enabled' $true '/manifest/application' 'debuggable' 'true'
 Reject-Attribute 'gesture injection capability' $false '/accessibility-service' 'canPerformGestures' 'true'
 Reject-Attribute 'key filtering capability' $false '/accessibility-service' 'canRequestFilterKeyEvents' 'true'

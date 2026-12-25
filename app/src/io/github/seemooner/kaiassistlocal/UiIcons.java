@@ -5,7 +5,7 @@ import android.graphics.drawable.Drawable;
 
 /** Lightweight stroke-based Canvas icons (no R.java generation required by build.ps1). */
 final class UiIcons {
-    enum Kind { BRIDGE, CIRCLE, PHOTO, TOOLS, SETTINGS, CHEVRON }
+    enum Kind { BRIDGE, CIRCLE, TOOLS, SETTINGS, CHEVRON }
 
     private UiIcons() {}
 
@@ -51,17 +51,6 @@ final class UiIcons {
                 case CIRCLE:
                     canvas.drawCircle(11 * sx, 11 * sy, 6.2f * Math.min(sx, sy), paint);
                     canvas.drawLine(15.6f * sx, 15.6f * sy, 20 * sx, 20 * sy, paint);
-                    break;
-                case PHOTO:
-                    canvas.drawRoundRect(3.5f * sx, 5 * sy, 20.5f * sx, 19 * sy, 2.5f * sx, 2.5f * sy, paint);
-                    canvas.drawCircle(9 * sx, 10 * sy, 1.5f * Math.min(sx, sy), paint);
-                    Path mountain = new Path();
-                    mountain.moveTo(5.5f * sx, 17 * sy);
-                    mountain.lineTo(10.5f * sx, 12.5f * sy);
-                    mountain.lineTo(14 * sx, 15.5f * sy);
-                    mountain.lineTo(16.5f * sx, 13.5f * sy);
-                    mountain.lineTo(19 * sx, 17 * sy);
-                    canvas.drawPath(mountain, paint);
                     break;
                 case TOOLS:
                     canvas.drawRoundRect(4 * sx, 4 * sy, 10.5f * sx, 10.5f * sy, 2 * sx, 2 * sy, paint);

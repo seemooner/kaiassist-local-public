@@ -5,7 +5,7 @@ public final class ErrorHistoryTest {
         long week = 604800000L;
         String mixed = "0:VOICE\n1:PHOTO\n2:SEARCH\n3:com.private.bank\n4:PHOTO extra\n"
                 + "9999999999999999999:VOICE\n604800001:PHOTO\n";
-        assert ErrorHistory.update(mixed,week,null).equals("1:PHOTO\n2:SEARCH\n");
+        assert ErrorHistory.update(mixed,week,null).equals("2:SEARCH\n");
         assert ErrorHistory.update(null,1,ErrorHistory.Kind.VOICE).equals("1:VOICE\n");
         assert ErrorHistory.update("x".repeat(4097),1,null).isEmpty();
         String rows = "";

@@ -4,7 +4,7 @@ import java.util.*;
 
 final class ErrorHistory {
     enum Kind {
-        VOICE("助手启动失败"), SEARCH("画圈搜索请求失败"), PHOTO("图片读取失败");
+        VOICE("助手启动失败"), SEARCH("画圈搜索请求失败");
         final String label;
         Kind(String label) { this.label = label; }
     }
@@ -18,7 +18,7 @@ final class ErrorHistory {
         int[] sizes = new int[lines.length];
         for (int i=0; i<lines.length; i++) {
             String line = lines[i];
-            if (!line.matches("[0-9]{1,19}:(VOICE|SEARCH|PHOTO)")) continue;
+            if (!line.matches("[0-9]{1,19}:(VOICE|SEARCH)")) continue;
             try {
                 times[i] = Long.parseLong(line.substring(0,line.indexOf(':')));
                 sizes[i] = line.length()+1;

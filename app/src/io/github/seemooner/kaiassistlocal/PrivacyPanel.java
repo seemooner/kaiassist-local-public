@@ -83,7 +83,7 @@ public final class PrivacyPanel extends ThemedActivity {
         panel.addView(UiWidgets.sectionTitle(this, tokens, "本地错误摘要"));
         LinearLayout errCard = UiWidgets.card(this, tokens);
         saveErrorBox = UiWidgets.switchRow(this, tokens, errCard,
-                "记录助手、画圈搜索和图片读取失败",
+                "记录助手与画圈搜索失败",
                 "仅保存时间与固定错误类别，最多 128 条、< 1 MiB，满 7 天自动清理，无导出或上传。",
                 true, (v, on) -> {
                     if (bindingUi) return;

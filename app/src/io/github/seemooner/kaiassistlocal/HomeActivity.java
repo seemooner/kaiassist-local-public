@@ -3,13 +3,11 @@ package io.github.seemooner.kaiassistlocal;
 import android.app.AlertDialog;
 import android.content.*;
 import android.graphics.Typeface;
-import android.net.Uri;
 import android.os.Bundle;
 import android.view.*;
 import android.widget.*;
 
 public final class HomeActivity extends ThemedActivity {
-    private static final int PHOTO = 12;
     private static final String[] MODES = {"跟随系统", "浅色", "深色"};
     private SharedPreferences bridgePrefs, flclashPrefs;
     private LinearLayout heroSlot, hintSlot;
@@ -62,10 +60,6 @@ public final class HomeActivity extends ThemedActivity {
         core.addView(UiWidgets.actionRow(this, tokens, UiIcons.Kind.CIRCLE,
                 "画圈搜索", "磁贴独立于无障碍，含位置预览与示例页", null, true,
                 () -> open(CircleSettingsActivity.class)));
-        core.addView(UiWidgets.divider(this, tokens));
-        core.addView(UiWidgets.actionRow(this, tokens, UiIcons.Kind.PHOTO,
-                "Gemini 修图", "预览确认后交给官方 Gemini（不自动发送）", null, true,
-                this::choosePhoto));
         panel.addView(core);
 
         panel.addView(UiWidgets.sectionTitle(this, tokens, "更多"));
@@ -239,49 +233,5 @@ public final class HomeActivity extends ThemedActivity {
 
     private void assistant(boolean chat) {
         startActivity(new Intent(this, AssistantShortcut.class).setAction(Intent.ACTION_MAIN).putExtra("chat", chat));
-    }
-
-    private void choosePhoto() {
-        try {
-            startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
-                    .addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), PHOTO);
-        } catch (ActivityNotFoundException | SecurityException e) { failed(); }
-    }
-
-    private void failed() {
-        Toast.makeText(this, "无法选取图片，请从相册分享一张照片到 KaiAssist Local", Toast.LENGTH_SHORT).show();
-    }
-
-    @Override protected void onActivityResult(int request, int result, Intent data) {
-        super.onActivityResult(request, result, data);
-        if (request != PHOTO || result != RESULT_OK) return;
-        try {
-            Uri uri = data == null ? null : data.getData();
-            if (uri == null || !"content".equals(uri.getScheme()) || data.getClipData() != null
-                    || (data.getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION) == 0) {
-                failed();
-                return;
-            }
-            new Thread(() -> {
-                String type;
-                try { type = getContentResolver().getType(uri); }
-                catch (RuntimeException denied) { type = null; }
-                String mime = type;
-                runOnUiThread(() -> {
-                    if (isFinishing() || isDestroyed()) return;
-                    if (!ShareInputPolicy.allow(Intent.ACTION_SEND, "content", uri.getEncodedAuthority(), mime, true, 1)) {
-                        failed();
-                        return;
-                    }
-                    try {
-                        Intent edit = new Intent(this, ShareActivity.class).setAction(Intent.ACTION_SEND)
-                                .setType(mime).putExtra(Intent.EXTRA_STREAM, uri)
-                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                        edit.setClipData(ClipData.newRawUri("photo", uri));
-                        startActivity(edit);
-                    } catch (RuntimeException denied) { failed(); }
-                });
-            }, "selected-photo-type").start();
-        } catch (RuntimeException malformed) { failed(); }
     }
 }

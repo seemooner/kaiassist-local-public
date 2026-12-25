@@ -95,8 +95,6 @@ Check-Set $declared $permissions 'permission list'
 
 # type, normalized class, exported, permission (empty = absent)
 $expected = @(
-    'provider:PhotoProvider:false:'
-    'activity:ShareActivity:true:'
     'activity:HomeActivity:true:'
     'activity:DoublePower:true:'
     'activity:AssistantShortcut:true:'
@@ -130,11 +128,6 @@ $actual = @(foreach ($node in $app.SelectNodes('activity|activity-alias|service|
     }
     if ($short -ceq 'DoublePower') {
         Require ($node.GetAttribute('enabled', $android) -ceq 'false') 'DoublePower enabled'
-    }
-    if ($short -ceq 'PhotoProvider') {
-        Require ($node.GetAttribute('authorities',$android) -ceq "$pkg.photo" -and
-            $node.GetAttribute('grantUriPermissions',$android) -ceq 'true' -and
-            $node.Attributes.Count -eq 4 -and $node.SelectNodes('*').Count -eq 0) 'photo access'
     }
     if ($short -ceq 'BridgeProvider') {
         Require ($node.GetAttribute('authorities', $android) -ceq "$pkg.shizuku" -and
@@ -177,4 +170,4 @@ foreach ($attribute in $bridge.Attributes) {
     }
 }
 Require ($bridge.GetAttribute('canRetrieveWindowContent',$android) -ceq 'true') 'bridge window capability'
-Write-Output 'Manifest checks passed: 5 permissions, 20 components, 7 packages, 2 events.'
+Write-Output 'Manifest checks passed: 5 permissions, 18 components, 7 packages, 2 events.'
