@@ -1,6 +1,5 @@
 package io.github.seemooner.kaiassistlocal;
 
-import android.app.AlertDialog;
 import android.content.*;
 import android.graphics.Typeface;
 import android.os.Bundle;
@@ -8,9 +7,8 @@ import android.view.*;
 import android.widget.*;
 
 public final class HomeActivity extends ThemedActivity {
-    private static final String[] MODES = {"跟随系统", "浅色", "深色"};
     private SharedPreferences bridgePrefs, flclashPrefs;
-    private LinearLayout heroSlot, hintSlot;
+    private LinearLayout heroSlot, hintSlot, coreSlot;
     private final SharedPreferences.OnSharedPreferenceChangeListener prefsListener =
             (p, key) -> runOnUiThread(() -> {
                 if (!isFinishing() && !isDestroyed()) refreshState();
@@ -51,16 +49,10 @@ public final class HomeActivity extends ThemedActivity {
         hintSlot.setOrientation(LinearLayout.VERTICAL);
         panel.addView(hintSlot);
 
-        panel.addView(UiWidgets.sectionTitle(this, tokens, "核心入口"));
-        LinearLayout core = UiWidgets.card(this, tokens);
-        core.addView(UiWidgets.actionRow(this, tokens, UiIcons.Kind.BRIDGE,
-                "小V 桥接", "引导配置、悬窗验证与高级选项", null, true,
-                () -> open(BridgeSettings.class)));
-        core.addView(UiWidgets.divider(this, tokens));
-        core.addView(UiWidgets.actionRow(this, tokens, UiIcons.Kind.CIRCLE,
-                "画圈搜索", "磁贴独立于无障碍，含位置预览与示例页", null, true,
-                () -> open(CircleSettingsActivity.class)));
-        panel.addView(core);
+        panel.addView(UiWidgets.sectionTitle(this, tokens, "核心能力"));
+        coreSlot = new LinearLayout(this);
+        coreSlot.setOrientation(LinearLayout.VERTICAL);
+        panel.addView(coreSlot);
 
         panel.addView(UiWidgets.sectionTitle(this, tokens, "更多"));
         boolean stacked = UiWidgets.compact(this);
@@ -68,10 +60,10 @@ public final class HomeActivity extends ThemedActivity {
         more.setOrientation(stacked ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
         LinearLayout toolsCard = UiWidgets.card(this, tokens);
         toolsCard.addView(UiWidgets.actionRow(this, tokens, UiIcons.Kind.TOOLS,
-                "工具", "助手直达 · 充电 · 角标 · DNS", null, stacked, this::showTools));
+                "工具", "AI 直达 · 充电 · 角标 · DNS", null, stacked, () -> open(ToolsActivity.class)));
         LinearLayout settingsCard = UiWidgets.card(this, tokens);
         settingsCard.addView(UiWidgets.actionRow(this, tokens, UiIcons.Kind.SETTINGS,
-                "设置", "代理 · 诊断 · 隐私 · 外观", null, stacked, this::showSettings));
+                "设置", "外观 · 代理 · 诊断 · 隐私", null, stacked, () -> open(SettingsActivity.class)));
         if (stacked) {
             more.addView(toolsCard);
             UiWidgets.addGap(this, more, 10);
@@ -108,6 +100,11 @@ public final class HomeActivity extends ThemedActivity {
 
     @Override protected void onResume() {
         super.onResume();
+        int savedMode = getSharedPreferences("appearance", MODE_PRIVATE).getInt("mode", 0);
+        if (savedMode != mode) {
+            recreate();
+            return;
+        }
         Diagnostics.update(this, null);
         refreshState();
     }
@@ -139,6 +136,19 @@ public final class HomeActivity extends ThemedActivity {
             hintSlot.addView(UiWidgets.infoBox(this, tokens,
                     "首次使用建议先完成小V桥接配置，并保留「自动点击麦克风」关闭以测试 Gemini 原生收音。"));
         }
+
+        coreSlot.removeAllViews();
+        String bridgeTrail = !on ? "已关闭" : (BridgeService.connected ? "已连接" : "待连接");
+        String circleTrail = bridgePrefs.getBoolean("circle", false) ? "已开启" : "已关闭";
+        LinearLayout core = UiWidgets.card(this, tokens);
+        core.addView(UiWidgets.actionRow(this, tokens, UiIcons.Kind.BRIDGE,
+                "小V 桥接", "引导配置、悬窗验证与排除名单", bridgeTrail, true,
+                () -> open(BridgeSettings.class)));
+        core.addView(UiWidgets.divider(this, tokens));
+        core.addView(UiWidgets.actionRow(this, tokens, UiIcons.Kind.CIRCLE,
+                "画圈搜索", "磁贴、搜索条预览与示例页", circleTrail, true,
+                () -> open(CircleSettingsActivity.class)));
+        coreSlot.addView(core);
     }
 
     private void runPrimary(SetupStepper.PrimaryAction action) {
@@ -180,53 +190,6 @@ public final class HomeActivity extends ThemedActivity {
                 RecoveryPanel.show(this);
                 break;
         }
-    }
-
-    private void showTools() {
-        String[] items = {
-            "打开 Gemini",
-            "打开 ChatGPT",
-            "充电监控与常亮",
-            "通知与桌面角标",
-            "私人 DNS 与辅助定位"
-        };
-        new AlertDialog.Builder(this).setTitle("工具").setItems(items, (d, w) -> {
-            switch (w) {
-                case 0: assistant(false); break;
-                case 1: assistant(true); break;
-                case 2: open(BatteryPanel.class); break;
-                case 3: open(BadgePanel.class); break;
-                case 4: open(SystemPanel.class); break;
-            }
-        }).setNegativeButton("关闭", null).show();
-    }
-
-    private void showSettings() {
-        int currentMode = (mode < 0 || mode >= MODES.length) ? 0 : mode;
-        String[] items = {
-            "配置 FlClash 联动",
-            "运行诊断与恢复",
-            "隐私、权限与错误摘要",
-            "外观 · " + MODES[currentMode]
-        };
-        new AlertDialog.Builder(this).setTitle("设置").setItems(items, (d, w) -> {
-            switch (w) {
-                case 0: FlClash.show(this, this::refreshState); break;
-                case 1: RecoveryPanel.show(this); break;
-                case 2: open(PrivacyPanel.class); break;
-                case 3: showAppearance(currentMode); break;
-            }
-        }).setNegativeButton("关闭", null).show();
-    }
-
-    private void showAppearance(int currentMode) {
-        new AlertDialog.Builder(this).setTitle("应用外观")
-                .setSingleChoiceItems(MODES, currentMode, (dialog, index) -> {
-                    dialog.dismiss();
-                    if (index == currentMode) return;
-                    getSharedPreferences("appearance", MODE_PRIVATE).edit().putInt("mode", index).apply();
-                    recreate();
-                }).setNegativeButton("取消", null).show();
     }
 
     private void open(Class<?> screen) { startActivity(new Intent(this, screen)); }

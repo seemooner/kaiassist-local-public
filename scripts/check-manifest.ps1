@@ -102,6 +102,9 @@ $expected = @(
     'activity:CircleSettingsActivity:false:'
     'activity:BlockedAppsActivity:false:'
     'activity:CircleDemoActivity:false:'
+    'activity:ToolsActivity:false:'
+    'activity:SettingsActivity:false:'
+    'activity:RecoveryActivity:false:'
     'activity:CircleRequest:false:'
     'activity:BatteryPanel:false:'
     'activity:BadgePanel:false:'
@@ -170,4 +173,4 @@ foreach ($attribute in $bridge.Attributes) {
     }
 }
 Require ($bridge.GetAttribute('canRetrieveWindowContent',$android) -ceq 'true') 'bridge window capability'
-Write-Output 'Manifest checks passed: 5 permissions, 18 components, 7 packages, 2 events.'
+Write-Output 'Manifest checks passed: 5 permissions, 21 components, 7 packages, 2 events.'

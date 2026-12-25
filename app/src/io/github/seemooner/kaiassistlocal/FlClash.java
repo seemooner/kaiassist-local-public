@@ -84,76 +84,102 @@ final class FlClash {
         return new UiTokens(new Palette(mode, night));
     }
 
-    static void show(Activity a, Runnable refresh) {
+    static void buildSection(Activity a, UiTokens t, LinearLayout host, Runnable onChanged) {
         SharedPreferences prefs = settings(a);
         String pin = prefs.getString("signer", null);
         String current = signer(a);
-        UiTokens t = tokensFor(a);
+        CompatibilityInfo.ProxyState state = compatState(a);
+        String pill;
+        boolean ok = false, warn = false;
+        if (state == CompatibilityInfo.ProxyState.ENABLED_TRUSTED) {
+            pill = "已启用"; ok = true;
+        } else if (state == CompatibilityInfo.ProxyState.PAUSED_MISMATCH) {
+            pill = "签名变化已暂停"; warn = true;
+        } else if (state == CompatibilityInfo.ProxyState.UNAVAILABLE) {
+            pill = "未就绪";
+        } else {
+            pill = "未启用";
+        }
 
+        LinearLayout card = UiWidgets.card(a, t);
+        card.addView(UiWidgets.statusPillRow(a, t,
+                "FlClash 0.9.6 联动",
+                CompatibilityInfo.proxyLine(state),
+                pill, ok, warn));
+        card.addView(UiWidgets.divider(a, t));
+        if (pin != null) {
+            card.addView(UiWidgets.kvRow(a, t, "启动与 VPN 观察",
+                    feedback.message(SystemClock.elapsedRealtime()), null, false, false));
+        } else if (current == null) {
+            card.addView(UiWidgets.kvRow(a, t, "安装检查",
+                    "未检测到可用的 FlClash 0.9.6 快捷入口", null, false, false));
+        } else {
+            card.addView(UiWidgets.kvRow(a, t, "待信任证书", "核对来源后启用", null, false, false));
+            TextView fp = new TextView(a);
+            fp.setText("SHA-256  " + current);
+            fp.setTextSize(11.5f);
+            fp.setTypeface(android.graphics.Typeface.MONOSPACE);
+            fp.setTextColor(t.base.muted);
+            fp.setLineSpacing(UiWidgets.dp(a, 2), 1f);
+            fp.setPadding(UiWidgets.dp(a, 14), 0, UiWidgets.dp(a, 14), UiWidgets.dp(a, 10));
+            card.addView(fp);
+        }
+        card.addView(UiWidgets.divider(a, t));
+        card.addView(UiWidgets.kvRow(a, t, "再次唤醒策略", "VPN 消失后满 8 秒可提前请求一次", null, false, false));
+        card.addView(UiWidgets.divider(a, t));
+        card.addView(UiWidgets.kvRow(a, t, "Gemini 联网状态", "不由本应用推断", null, false, false));
+
+        if (pin != null) {
+            LinearLayout bw = new LinearLayout(a);
+            bw.setPadding(UiWidgets.dp(a, 14), UiWidgets.dp(a, 8), UiWidgets.dp(a, 14), UiWidgets.dp(a, 14));
+            bw.addView(UiWidgets.secondaryButton(a, t, "关闭代理联动", () ->
+                    UiGuards.protect(new AlertDialog.Builder(a)
+                            .setTitle("关闭 FlClash 联动？")
+                            .setMessage("不会主动断开现有 VPN，仅停止后续唤醒请求。")
+                            .setNegativeButton("取消", null)
+                            .setPositiveButton("关闭", (d, w) -> {
+                                prefs.edit().remove("signer").apply();
+                                reset();
+                                if (!a.isFinishing() && !a.isDestroyed()) onChanged.run();
+                            }).show(), true)));
+            card.addView(bw);
+        } else if (current != null) {
+            LinearLayout bw = new LinearLayout(a);
+            bw.setPadding(UiWidgets.dp(a, 14), UiWidgets.dp(a, 8), UiWidgets.dp(a, 14), UiWidgets.dp(a, 14));
+            bw.addView(UiWidgets.primaryButton(a, t, "信任并启用联动", () ->
+                    UiGuards.protect(new AlertDialog.Builder(a)
+                            .setTitle("信任此签名并启用联动？")
+                            .setMessage("请确认当前 FlClash 0.9.6 来自可信来源。仅在语音或电源唤醒 Gemini 且未见 VPN 时请求启动，绝不主动断开 VPN。")
+                            .setNegativeButton("取消", null)
+                            .setPositiveButton("信任并启用", (d, w) -> {
+                                if (current.equals(signer(a))) prefs.edit().putString("signer", current).apply();
+                                if (!a.isFinishing() && !a.isDestroyed()) onChanged.run();
+                            }).show(), true)));
+            card.addView(bw);
+        }
+        host.addView(card);
+        UiWidgets.addGap(a, host, 8);
+        host.addView(UiWidgets.infoBox(a, t,
+                "使用边界：分应用 VPN 可能不可见；绝不发起网络探测或断开现有 VPN。OriginOS 6 若无法拉起，请手动核对后台弹出界面与自启动设置。"));
+    }
+
+    static void show(Activity a, Runnable refresh) {
+        UiTokens t = tokensFor(a);
         LinearLayout content = new LinearLayout(a);
         content.setOrientation(LinearLayout.VERTICAL);
         int pad = UiWidgets.dp(a, 14);
         content.setPadding(pad, UiWidgets.dp(a, 8), pad, pad);
-
-        content.addView(UiWidgets.sectionTitle(a, t, "兼容与信任状态"));
-        LinearLayout trustCard = UiWidgets.card(a, t);
-        TextView ttv = new TextView(a);
-        ttv.setTextSize(13.5f);
-        ttv.setTextColor(t.base.ink);
-        ttv.setLineSpacing(UiWidgets.dp(a, 3), 1f);
-        ttv.setPadding(pad, pad, pad, pad);
-        if (pin != null) {
-            ttv.setText(CompatibilityInfo.proxyLine(compatState(a)));
-        } else if (current == null) {
-            ttv.setText("未启用：需要可用的 FlClash 0.9.6 和快捷启动入口。");
-        } else {
-            ttv.setText("默认关闭。请核对本机安装来源后信任签名：\nSHA-256\n" + current);
-        }
-        trustCard.addView(ttv);
-        content.addView(trustCard);
-
-        content.addView(UiWidgets.sectionTitle(a, t, "近期联动状态（三项独立）"));
-        LinearLayout stateCard = UiWidgets.card(a, t);
-        TextView stv = new TextView(a);
-        stv.setTextSize(13.5f);
-        stv.setTextColor(t.base.ink);
-        stv.setLineSpacing(UiWidgets.dp(a, 3), 1f);
-        stv.setPadding(pad, pad, pad, pad);
-        stv.setText("1. 启动与 VPN 观察：" + (pin != null ? feedback.message(SystemClock.elapsedRealtime()) : "未启用联动")
-                + "\n2. 再次唤醒策略：检测到 VPN 后若连接消失，距上次请求满 8 秒再唤醒可提前请求一次（无法区分手动断开与网络波动）。"
-                + "\n3. Gemini 是否已联网：不由 KaiAssist 推断，请以 Gemini 实际回答为准。");
-        stateCard.addView(stv);
-        content.addView(stateCard);
-
-        content.addView(UiWidgets.sectionTitle(a, t, "使用边界"));
-        content.addView(UiWidgets.infoBox(a, t,
-                "• 仅在通过小V语音或电源键唤醒 Gemini 且未发现 VPN 时请求启动 FlClash。\n"
-                        + "• 绝不主动断开已有 VPN，也不发起网络探测。\n"
-                        + "• 分应用 VPN 可能不可见，启动可能替换其他连接。\n"
-                        + "• OriginOS 6 若无法拉起，请手动核对 KaiAssist 后台弹出界面及 FlClash 关联启动/自启动。"));
-
+        buildSection(a, t, content, () -> { if (!a.isFinishing() && !a.isDestroyed()) refresh.run(); });
         ScrollView scroll = new ScrollView(a);
         scroll.setFilterTouchesWhenObscured(true);
         scroll.addView(content, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
-        AlertDialog.Builder dialog = new AlertDialog.Builder(a)
+        UiGuards.protect(new AlertDialog.Builder(a)
                 .setTitle("智能代理联动 · FlClash")
                 .setView(scroll)
-                .setNegativeButton("关闭", null);
-        if (pin != null) {
-            dialog.setPositiveButton("关闭联动", (d, w) -> {
-                prefs.edit().remove("signer").apply();
-                reset();
-            });
-        } else if (current != null) {
-            dialog.setPositiveButton("信任并启用", (d, w) -> {
-                if (current.equals(signer(a))) prefs.edit().putString("signer", current).apply();
-            });
-        }
-        UiGuards.protect(dialog.setOnDismissListener(d -> {
-            if (!a.isFinishing() && !a.isDestroyed()) refresh.run();
-        }).show(), true);
+                .setNegativeButton("关闭", null)
+                .setOnDismissListener(d -> { if (!a.isFinishing() && !a.isDestroyed()) refresh.run(); })
+                .show(), true);
     }
 
     // ADB diagnostic only. One fixed outcome, no identifiers or exception text.

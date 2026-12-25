@@ -1,5 +1,6 @@
 package io.github.seemooner.kaiassistlocal;
 
+import android.app.Activity;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
@@ -224,12 +225,10 @@ final class UiWidgets {
         }
 
         if (icon != null) {
-            ImageView iv = new ImageView(c);
-            iv.setImageDrawable(UiIcons.create(icon, t.base.accent, dp(c, 22)));
-            iv.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(dp(c, 22), dp(c, 22));
+            FrameLayout badge = iconBadge(c, t, icon, true);
+            LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(dp(c, 36), dp(c, 36));
             ilp.rightMargin = dp(c, 12);
-            row.addView(iv, ilp);
+            row.addView(badge, ilp);
         }
 
         LinearLayout body = new LinearLayout(c);
@@ -322,6 +321,218 @@ final class UiWidgets {
         });
         parent.addView(row);
         return sw;
+    }
+
+    interface IndexListener { void onSelect(int index); }
+
+    static FrameLayout iconBadge(Context c, UiTokens t, UiIcons.Kind kind, boolean accentTint) {
+        FrameLayout box = new FrameLayout(c);
+        int bg = accentTint ? t.okBg : t.surfaceSoft;
+        int stroke = accentTint ? t.okBorder : t.divider;
+        int fg = accentTint ? t.base.accent : t.base.muted;
+        box.setBackground(rounded(c, bg, stroke, 10));
+        box.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        ImageView iv = new ImageView(c);
+        iv.setImageDrawable(UiIcons.create(kind, fg, dp(c, 20)));
+        box.addView(iv, new FrameLayout.LayoutParams(dp(c, 20), dp(c, 20), Gravity.CENTER));
+        return box;
+    }
+
+    static LinearLayout pageHeader(Activity a, UiTokens t, String title,
+                                   String badgeText, boolean badgeOk, boolean badgeWarn) {
+        LinearLayout bar = new LinearLayout(a);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setPadding(0, dp(a, 2), 0, dp(a, 12));
+
+        FrameLayout back = new FrameLayout(a);
+        back.setBackground(ripple(a, t.surface, t.divider, 12, t.ripple));
+        back.setContentDescription("返回");
+        back.setClickable(true);
+        back.setFocusable(true);
+        back.setMinimumWidth(dp(a, UiTokens.MIN_TOUCH_DP));
+        back.setMinimumHeight(dp(a, UiTokens.MIN_TOUCH_DP));
+        back.setFilterTouchesWhenObscured(true);
+        back.setOnClickListener(v -> a.finish());
+        ImageView arrow = new ImageView(a);
+        arrow.setImageDrawable(UiIcons.create(UiIcons.Kind.BACK, t.base.ink, dp(a, 20)));
+        arrow.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        back.addView(arrow, new FrameLayout.LayoutParams(dp(a, 20), dp(a, 20), Gravity.CENTER));
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
+                dp(a, UiTokens.MIN_TOUCH_DP), dp(a, UiTokens.MIN_TOUCH_DP));
+        blp.rightMargin = dp(a, 12);
+        bar.addView(back, blp);
+
+        TextView tv = new TextView(a);
+        tv.setText(title);
+        tv.setTextSize(20);
+        tv.setTypeface(Typeface.create("sans-serif-medium", 0));
+        tv.setTextColor(t.base.ink);
+        tv.setAccessibilityHeading(true);
+        tv.setLineSpacing(dp(a, 1), 1f);
+        bar.addView(tv, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        if (badgeText != null && !badgeText.isEmpty()) {
+            TextView tag = badge(a, t, badgeText, badgeOk, badgeWarn);
+            LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            tlp.leftMargin = dp(a, 8);
+            bar.addView(tag, tlp);
+        }
+        return bar;
+    }
+
+    static LinearLayout kvRow(Context c, UiTokens t, String key, String value,
+                              String pillText, boolean pillOk, boolean pillWarn) {
+        boolean stack = compact(c);
+        LinearLayout row = new LinearLayout(c);
+        row.setOrientation(stack ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
+        row.setGravity(stack ? Gravity.START : Gravity.CENTER_VERTICAL);
+        row.setMinimumHeight(dp(c, 46));
+        row.setPadding(dp(c, 14), dp(c, 10), dp(c, 14), dp(c, 10));
+
+        TextView kv = new TextView(c);
+        kv.setText(key);
+        kv.setTextSize(13.5f);
+        kv.setTextColor(t.base.muted);
+        if (stack) {
+            row.addView(kv);
+        } else {
+            LinearLayout.LayoutParams klp = new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            klp.rightMargin = dp(c, 10);
+            row.addView(kv, klp);
+        }
+
+        if (pillText != null && !pillText.isEmpty()) {
+            TextView pill = badge(c, t, pillText, pillOk, pillWarn);
+            if (stack) {
+                LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                plp.topMargin = dp(c, 4);
+                row.addView(pill, plp);
+            } else {
+                row.addView(pill);
+            }
+        } else {
+            TextView vv = new TextView(c);
+            vv.setText(value == null ? "" : value);
+            vv.setTextSize(13.5f);
+            vv.setTypeface(Typeface.create("sans-serif-medium", 0));
+            vv.setTextColor(t.base.ink);
+            if (stack) {
+                vv.setPadding(0, dp(c, 3), 0, 0);
+                row.addView(vv);
+            } else {
+                vv.setGravity(Gravity.END);
+                row.addView(vv);
+            }
+        }
+        return row;
+    }
+
+    static LinearLayout metricTile(Context c, UiTokens t, String label, String value) {
+        LinearLayout tile = new LinearLayout(c);
+        tile.setOrientation(LinearLayout.VERTICAL);
+        tile.setPadding(dp(c, 14), dp(c, 14), dp(c, 14), dp(c, 14));
+        tile.setBackground(rounded(c, t.surface, t.divider, UiTokens.CARD_RADIUS));
+
+        TextView vv = new TextView(c);
+        vv.setText(value);
+        vv.setTextSize(20);
+        vv.setTypeface(Typeface.create("sans-serif-medium", 0));
+        vv.setTextColor(t.base.ink);
+        tile.addView(vv);
+
+        TextView lv = new TextView(c);
+        lv.setText(label);
+        lv.setTextSize(12.5f);
+        lv.setTextColor(t.base.muted);
+        lv.setPadding(0, dp(c, 4), 0, 0);
+        tile.addView(lv);
+        return tile;
+    }
+
+    static LinearLayout statusPillRow(Context c, UiTokens t, String title, String subtitle,
+                                      String pillText, boolean ok, boolean warn) {
+        boolean stack = compact(c);
+        LinearLayout row = new LinearLayout(c);
+        row.setOrientation(stack ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
+        row.setGravity(stack ? Gravity.START : Gravity.CENTER_VERTICAL);
+        row.setMinimumHeight(dp(c, UiTokens.MIN_ROW_DP));
+        row.setPadding(dp(c, 14), dp(c, 12), dp(c, 14), dp(c, 12));
+
+        LinearLayout body = new LinearLayout(c);
+        body.setOrientation(LinearLayout.VERTICAL);
+        TextView tv = new TextView(c);
+        tv.setText(title);
+        tv.setTextSize(15);
+        tv.setTypeface(Typeface.create("sans-serif-medium", 0));
+        tv.setTextColor(t.base.ink);
+        body.addView(tv);
+        if (subtitle != null && !subtitle.isEmpty()) {
+            TextView sv = new TextView(c);
+            sv.setText(subtitle);
+            sv.setTextSize(12.5f);
+            sv.setTextColor(t.base.muted);
+            sv.setLineSpacing(dp(c, 2), 1f);
+            sv.setPadding(0, dp(c, 3), 0, 0);
+            body.addView(sv);
+        }
+        if (stack) {
+            row.addView(body);
+            TextView pill = badge(c, t, pillText, ok, warn);
+            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            plp.topMargin = dp(c, 6);
+            row.addView(pill, plp);
+        } else {
+            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            blp.rightMargin = dp(c, 10);
+            row.addView(body, blp);
+            row.addView(badge(c, t, pillText, ok, warn));
+        }
+        return row;
+    }
+
+    static LinearLayout segmentedControl(Context c, UiTokens t, String[] labels,
+                                         int selectedIndex, IndexListener onSelect) {
+        boolean vertical = compact(c) && c.getResources().getConfiguration().fontScale >= 1.5f;
+        LinearLayout track = new LinearLayout(c);
+        track.setOrientation(vertical ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
+        track.setPadding(dp(c, 4), dp(c, 4), dp(c, 4), dp(c, 4));
+        track.setBackground(rounded(c, t.surfaceSoft, t.divider, 14));
+        for (int i = 0; i < labels.length; i++) {
+            final int idx = i;
+            boolean active = i == selectedIndex;
+            Button btn = new Button(c);
+            btn.setAllCaps(false);
+            btn.setText(labels[i]);
+            btn.setTextSize(13.5f);
+            btn.setTypeface(active ? Typeface.create("sans-serif-medium", 0) : Typeface.DEFAULT);
+            btn.setTextColor(active ? t.okInk : t.base.ink);
+            btn.setMinimumHeight(dp(c, UiTokens.MIN_TOUCH_DP));
+            btn.setMinHeight(dp(c, UiTokens.MIN_TOUCH_DP));
+            btn.setPadding(dp(c, 8), dp(c, 6), dp(c, 8), dp(c, 6));
+            btn.setBackground(ripple(c,
+                    active ? t.okBg : 0x00000000,
+                    active ? t.base.accent : 0,
+                    10, t.ripple));
+            btn.setSelected(active);
+            btn.setContentDescription(labels[i]);
+            btn.setFilterTouchesWhenObscured(true);
+            btn.setOnClickListener(v -> onSelect.onSelect(idx));
+            LinearLayout.LayoutParams lp = vertical
+                    ? new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                    : new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            if (i > 0) {
+                if (vertical) lp.topMargin = dp(c, 4);
+                else lp.leftMargin = dp(c, 4);
+            }
+            track.addView(btn, lp);
+        }
+        return track;
     }
 
     static TextView badge(Context c, UiTokens t, String text, boolean ok, boolean warn) {

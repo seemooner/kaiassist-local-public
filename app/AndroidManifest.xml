@@ -12,6 +12,9 @@
         <activity android:name=".CircleSettingsActivity" android:exported="false"/>
         <activity android:name=".BlockedAppsActivity" android:exported="false"/>
         <activity android:name=".CircleDemoActivity" android:exported="false"/>
+        <activity android:name=".ToolsActivity" android:exported="false"/>
+        <activity android:name=".SettingsActivity" android:exported="false"/>
+        <activity android:name=".RecoveryActivity" android:exported="false"/>
         <activity android:name=".HomeActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>

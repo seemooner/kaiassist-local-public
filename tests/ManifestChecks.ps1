@@ -85,4 +85,10 @@ Reject-Attribute 'CircleDemoActivity exported' $true '/manifest/application/acti
 $extra = $manifest.Replace('<activity android:name=".BlockedAppsActivity" android:exported="false"/>',
     '<activity android:name=".BlockedAppsActivity" android:exported="false"><intent-filter><action android:name="android.intent.action.MAIN"/></intent-filter></activity>')
 Assert-Rejected 'BlockedAppsActivity intent-filter added' $extra $bridge
+Reject-Attribute 'ToolsActivity exported' $true '/manifest/application/activity[@a:name=".ToolsActivity"]' 'exported' 'true'
+Reject-Attribute 'SettingsActivity exported' $true '/manifest/application/activity[@a:name=".SettingsActivity"]' 'exported' 'true'
+Reject-Attribute 'RecoveryActivity exported' $true '/manifest/application/activity[@a:name=".RecoveryActivity"]' 'exported' 'true'
+$extra = $manifest.Replace('<activity android:name=".SettingsActivity" android:exported="false"/>',
+    '<activity android:name=".SettingsActivity" android:exported="false"><intent-filter><action android:name="android.intent.action.MAIN"/></intent-filter></activity>')
+Assert-Rejected 'SettingsActivity intent-filter added' $extra $bridge
 Write-Output "ManifestChecks: 1 baseline passed; $script:rejected mutations rejected"

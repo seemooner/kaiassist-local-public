@@ -17,10 +17,8 @@ abstract class ThemedActivity extends Activity {
                 == Configuration.UI_MODE_NIGHT_YES;
         colors = new Palette(mode,night);
         tokens = new UiTokens(colors);
-        boolean home = this instanceof HomeActivity;
-        setTheme(home ? (colors.dark ? android.R.style.Theme_Material_NoActionBar
-                        : android.R.style.Theme_Material_Light_NoActionBar)
-                : (colors.dark ? android.R.style.Theme_Material : android.R.style.Theme_Material_Light));
+        setTheme(colors.dark ? android.R.style.Theme_Material_NoActionBar
+                : android.R.style.Theme_Material_Light_NoActionBar);
         super.onCreate(state);
         getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(colors.paper));
         getWindow().setStatusBarColor(colors.paper);
