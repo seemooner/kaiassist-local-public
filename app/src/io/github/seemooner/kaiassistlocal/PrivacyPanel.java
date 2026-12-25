@@ -10,7 +10,7 @@ import java.util.Date;
 
 public final class PrivacyPanel extends ThemedActivity {
     private SharedPreferences privacyPrefs, bridgePrefs, badgePrefs;
-    private TextView bridgeTri, badgeTri, history;
+    private LinearLayout stateSlot, historySlot;
     private Switch askTileBox, saveErrorBox;
     private boolean bindingUi;
 
@@ -21,42 +21,33 @@ public final class PrivacyPanel extends ThemedActivity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        setTitle("隐私与权限");
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         privacyPrefs = getSharedPreferences("privacy", MODE_PRIVATE);
         bridgePrefs = BridgePrefs.prefs(this);
         badgePrefs = getSharedPreferences("badges", MODE_PRIVATE);
 
         LinearLayout panel = UiWidgets.rootPanel(this, tokens);
+        panel.addView(UiWidgets.pageHeader(this, tokens, "隐私与权限", "本地运行", true, false));
+
+        panel.addView(UiWidgets.infoBox(this, tokens,
+                "零联网权限 · 零录音权限 · 零遥测。关闭应用内功能不会撤销系统授权，如需彻底撤权请前往系统设置手动操作。"));
 
         panel.addView(UiWidgets.sectionTitle(this, tokens, "三态权限与连接"));
-        LinearLayout stateCard = UiWidgets.card(this, tokens);
-        bridgeTri = triText();
-        stateCard.addView(bridgeTri);
-        stateCard.addView(UiWidgets.divider(this, tokens));
-        badgeTri = triText();
-        stateCard.addView(badgeTri);
-        stateCard.addView(UiWidgets.divider(this, tokens));
-        TextView dataNote = new TextView(this);
-        dataNote.setText("关闭应用内功能不会撤销系统授权。更换默认助手、停用无障碍或撤销通知访问均需在系统设置手动完成。");
-        dataNote.setTextSize(12.5f);
-        dataNote.setTextColor(colors.muted);
-        dataNote.setLineSpacing(dp(2), 1f);
-        dataNote.setPadding(dp(14), dp(10), dp(14), dp(12));
-        stateCard.addView(dataNote);
-        panel.addView(stateCard);
+        stateSlot = new LinearLayout(this);
+        stateSlot.setOrientation(LinearLayout.VERTICAL);
+        panel.addView(stateSlot);
 
         UiWidgets.addGap(this, panel, UiTokens.GAP);
         LinearLayout sysCard = UiWidgets.card(this, tokens);
-        sysCard.addView(UiWidgets.actionRow(this, tokens, null,
+        sysCard.addView(UiWidgets.actionRow(this, tokens, UiIcons.Kind.SPARK,
                 "选择默认数字助理", "手动切换或恢复原助手", null, true,
                 () -> openSystem(Settings.ACTION_VOICE_INPUT_SETTINGS, Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)));
         sysCard.addView(UiWidgets.divider(this, tokens));
-        sysCard.addView(UiWidgets.actionRow(this, tokens, null,
+        sysCard.addView(UiWidgets.actionRow(this, tokens, UiIcons.Kind.SHIELD,
                 "管理无障碍服务", "手动授权或撤销 KaiAssist Local", null, true,
                 () -> openSystem(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
         sysCard.addView(UiWidgets.divider(this, tokens));
-        sysCard.addView(UiWidgets.actionRow(this, tokens, null,
+        sysCard.addView(UiWidgets.actionRow(this, tokens, UiIcons.Kind.BELL,
                 "管理通知使用权", "仅用于可选的本地角标统计", null, true,
                 () -> openSystem(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
         panel.addView(sysCard);
@@ -71,11 +62,11 @@ public final class PrivacyPanel extends ThemedActivity {
                     privacyPrefs.edit().putBoolean("askTile", on).apply();
                 });
         shareCard.addView(UiWidgets.divider(this, tokens));
-        shareCard.addView(UiWidgets.actionRow(this, tokens, null,
+        shareCard.addView(UiWidgets.actionRow(this, tokens, UiIcons.Kind.CIRCLE,
                 "管理画圈搜索入口", "分别查看四个入口依赖与风险提示", null, true,
                 () -> startActivity(new Intent(this, CircleSettingsActivity.class))));
         shareCard.addView(UiWidgets.divider(this, tokens));
-        shareCard.addView(UiWidgets.actionRow(this, tokens, null,
+        shareCard.addView(UiWidgets.actionRow(this, tokens, UiIcons.Kind.BRIDGE,
                 "管理小V桥接", "调整桥接开关、排除名单与高级设置", null, true,
                 () -> startActivity(new Intent(this, BridgeSettings.class))));
         panel.addView(shareCard);
@@ -101,14 +92,13 @@ public final class PrivacyPanel extends ThemedActivity {
                             Diagnostics.clear(this);
                             refresh();
                         }).show(), true)));
-        UiWidgets.addGap(this, clearWrap, 10);
-        history = new TextView(this);
-        history.setTextSize(13);
-        history.setTextColor(colors.muted);
-        history.setLineSpacing(dp(3), 1f);
-        clearWrap.addView(history);
         errCard.addView(clearWrap);
         panel.addView(errCard);
+
+        UiWidgets.addGap(this, panel, 8);
+        historySlot = new LinearLayout(this);
+        historySlot.setOrientation(LinearLayout.VERTICAL);
+        panel.addView(historySlot);
 
         setContentView(UiWidgets.wrapScroll(this, panel, true));
         refresh();
@@ -132,15 +122,6 @@ public final class PrivacyPanel extends ThemedActivity {
     @Override protected void onResume() {
         super.onResume();
         refresh();
-    }
-
-    private TextView triText() {
-        TextView tv = new TextView(this);
-        tv.setTextSize(13.5f);
-        tv.setTextColor(colors.ink);
-        tv.setLineSpacing(dp(3), 1f);
-        tv.setPadding(dp(14), dp(12), dp(14), dp(12));
-        return tv;
     }
 
     private void openSystem(String... actions) {
@@ -171,32 +152,49 @@ public final class PrivacyPanel extends ThemedActivity {
             bindingUi = false;
         }
 
+        stateSlot.removeAllViews();
+        LinearLayout stateCard = UiWidgets.card(this, tokens);
         boolean bridgeOn = bridgePrefs.getBoolean("on", false);
         Boolean accPerm = BridgeService.connected ? Boolean.TRUE : RecoveryPanel.accessibilityEnabled(this);
         String accPermLabel = accPerm == null ? "未知" : (accPerm ? "已授权" : "未授权");
-        bridgeTri.setText("小V桥接（无障碍）\n功能开关：" + (bridgeOn ? "已开启" : "已关闭")
-                + " · 系统授权：" + accPermLabel
-                + " · 实际连接：" + (BridgeService.connected ? "已连接" : "未连接"));
+        String bridgePill = BridgeService.connected ? "已连接" : (Boolean.TRUE.equals(accPerm) ? "待连接" : "未授权");
+        stateCard.addView(UiWidgets.statusPillRow(this, tokens,
+                "小V桥接（无障碍）",
+                "开关：" + (bridgeOn ? "已开启" : "已关闭") + " · 系统授权：" + accPermLabel,
+                bridgePill, BridgeService.connected, bridgeOn && !BridgeService.connected));
+        stateCard.addView(UiWidgets.divider(this, tokens));
 
         boolean badgeOn = badgePrefs.getBoolean("enabled", false);
         Boolean nlPerm = BadgeListener.isConnected() ? Boolean.TRUE : RecoveryPanel.notificationListenerEnabled(this);
         String nlPermLabel = nlPerm == null ? "未知" : (nlPerm ? "已授权" : "未授权");
-        badgeTri.setText("通知角标\n功能开关：" + (badgeOn ? "已开启" : "已关闭")
-                + " · 系统授权：" + nlPermLabel
-                + " · 实际连接：" + (BadgeListener.isConnected() ? "已连接" : "未连接"));
+        String badgePill = BadgeListener.isConnected() ? "已连接" : (Boolean.TRUE.equals(nlPerm) ? "待连接" : "未授权");
+        stateCard.addView(UiWidgets.statusPillRow(this, tokens,
+                "通知角标",
+                "开关：" + (badgeOn ? "已开启" : "已关闭") + " · 系统授权：" + nlPermLabel,
+                badgePill, BadgeListener.isConnected(), badgeOn && !BadgeListener.isConnected()));
+        stateSlot.addView(stateCard);
 
+        historySlot.removeAllViews();
         String[] records = Diagnostics.update(this, null).split("\n");
-        StringBuilder text = new StringBuilder();
+        LinearLayout listCard = UiWidgets.card(this, tokens);
+        int count = 0;
         for (int i = records.length - 1; i >= 0; i--) {
             if (records[i].isEmpty()) continue;
             String[] parts = records[i].split(":");
             if (parts.length != 2) continue;
             try {
                 Date date = new Date(Long.parseLong(parts[0]));
-                text.append(android.text.format.DateFormat.format("MM-dd HH:mm", date))
-                        .append("  ").append(ErrorHistory.Kind.valueOf(parts[1]).label).append('\n');
+                ErrorHistory.Kind kind = ErrorHistory.Kind.valueOf(parts[1]);
+                if (count > 0) listCard.addView(UiWidgets.divider(this, tokens));
+                String when = android.text.format.DateFormat.format("MM-dd HH:mm", date).toString();
+                listCard.addView(UiWidgets.kvRow(this, tokens, when, null, kind.label, false, true));
+                count++;
             } catch (RuntimeException ignored) { }
         }
-        history.setText(text.length() == 0 ? "暂无错误摘要" : text.toString().trim());
+        if (count == 0) {
+            historySlot.addView(UiWidgets.infoBox(this, tokens, "暂无错误摘要"));
+        } else {
+            historySlot.addView(listCard);
+        }
     }
 }

@@ -12,6 +12,7 @@ public final class CircleDemoActivity extends ThemedActivity {
         setTitle("画圈示例页");
 
         LinearLayout panel = UiWidgets.rootPanel(this, tokens);
+        panel.addView(UiWidgets.pageHeader(this, tokens, "画圈示例页", "无隐私", true, false));
         panel.addView(UiWidgets.infoBox(this, tokens,
                 "此页面仅包含几何图形与通用示例文字，不含任何个人配置或账号信息，可用于安全测试画圈搜索。"));
         UiWidgets.addGap(this, panel, UiTokens.GAP);

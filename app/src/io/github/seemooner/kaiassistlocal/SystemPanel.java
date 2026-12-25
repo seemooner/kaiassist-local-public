@@ -8,55 +8,35 @@ import android.view.WindowManager;
 import android.widget.*;
 
 public final class SystemPanel extends ThemedActivity {
-    private TextView dnsValues, gpsValues, compatValues;
+    private LinearLayout dnsSlot, gpsSlot, compatSlot;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        setTitle("私人 DNS 与辅助定位");
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
 
         LinearLayout panel = UiWidgets.rootPanel(this, tokens);
+        panel.addView(UiWidgets.pageHeader(this, tokens, "私人 DNS 与辅助定位", "只读", false, false));
 
-        panel.addView(UiWidgets.sectionTitle(this, tokens, "私人 DNS（只读）"));
-        LinearLayout dnsCard = UiWidgets.card(this, tokens);
-        dnsValues = paddedText();
-        dnsCard.addView(dnsValues);
-        dnsCard.addView(UiWidgets.divider(this, tokens));
-        dnsCard.addView(UiWidgets.actionRow(this, tokens, null,
-                "打开私人 DNS 设置", "在系统设置中自行查看或修改", null, true,
-                () -> openSystem("android.settings.PRIVATE_DNS_SETTINGS", Settings.ACTION_WIRELESS_SETTINGS)));
-        panel.addView(dnsCard);
+        panel.addView(UiWidgets.sectionTitle(this, tokens, "私人 DNS"));
+        dnsSlot = new LinearLayout(this);
+        dnsSlot.setOrientation(LinearLayout.VERTICAL);
+        panel.addView(dnsSlot);
 
-        panel.addView(UiWidgets.sectionTitle(this, tokens, "辅助定位（只读）"));
-        LinearLayout gpsCard = UiWidgets.card(this, tokens);
-        gpsValues = paddedText();
-        gpsCard.addView(gpsValues);
-        gpsCard.addView(UiWidgets.divider(this, tokens));
-        gpsCard.addView(UiWidgets.actionRow(this, tokens, null,
-                "打开定位设置", "在系统设置中自行查看或修改", null, true,
-                () -> openSystem(Settings.ACTION_LOCATION_SOURCE_SETTINGS, Settings.ACTION_SETTINGS)));
-        panel.addView(gpsCard);
+        panel.addView(UiWidgets.sectionTitle(this, tokens, "辅助定位（AGPS）"));
+        gpsSlot = new LinearLayout(this);
+        gpsSlot.setOrientation(LinearLayout.VERTICAL);
+        panel.addView(gpsSlot);
 
         panel.addView(UiWidgets.sectionTitle(this, tokens, "设备与功能兼容摘要"));
-        LinearLayout compatCard = UiWidgets.card(this, tokens);
-        compatValues = paddedText();
-        compatCard.addView(compatValues);
-        panel.addView(compatCard);
+        compatSlot = new LinearLayout(this);
+        compatSlot.setOrientation(LinearLayout.VERTICAL);
+        panel.addView(compatSlot);
 
         UiWidgets.addGap(this, panel, UiTokens.GAP);
         panel.addView(UiWidgets.infoBox(this, tokens,
-                "仅显示系统公开的配置值，不代表服务器可用或设置已生效。若系统没有独立入口，请在设置中搜索“私人 DNS”或“定位”。本页不读取位置、不测试网络、不写入系统设置。"));
+                "仅显示系统公开的配置值，不代表服务器可用或设置已生效。本页不读取位置、不测试网络、不写入系统设置。"));
 
         setContentView(UiWidgets.wrapScroll(this, panel, true));
-    }
-
-    private TextView paddedText() {
-        TextView tv = new TextView(this);
-        tv.setTextSize(14);
-        tv.setTextColor(colors.ink);
-        tv.setLineSpacing(dp(3), 1f);
-        tv.setPadding(dp(14), dp(12), dp(14), dp(12));
-        return tv;
     }
 
     private String read(String key) {
@@ -68,28 +48,58 @@ public final class SystemPanel extends ThemedActivity {
 
     @Override protected void onResume() {
         super.onResume();
+        dnsSlot.removeAllViews();
         String mode = read("private_dns_mode");
-        if ("off".equals(mode)) mode = "关闭";
-        else if ("opportunistic".equals(mode)) mode = "自动";
-        else if ("hostname".equals(mode)) mode = "指定主机";
-        dnsValues.setText("模式：" + mode + "\n已配置主机：" + read("private_dns_specifier"));
+        String modeLabel = mode;
+        boolean dnsOn = false;
+        if ("off".equals(mode)) modeLabel = "关闭";
+        else if ("opportunistic".equals(mode)) { modeLabel = "自动"; dnsOn = true; }
+        else if ("hostname".equals(mode)) { modeLabel = "指定主机"; dnsOn = true; }
+        LinearLayout dnsCard = UiWidgets.card(this, tokens);
+        dnsCard.addView(UiWidgets.kvRow(this, tokens, "模式", null, modeLabel, dnsOn, false));
+        dnsCard.addView(UiWidgets.divider(this, tokens));
+        dnsCard.addView(UiWidgets.kvRow(this, tokens, "已配置主机", read("private_dns_specifier"), null, false, false));
+        dnsCard.addView(UiWidgets.divider(this, tokens));
+        dnsCard.addView(UiWidgets.actionRow(this, tokens, UiIcons.Kind.GLOBE,
+                "打开私人 DNS 设置", "在系统设置中自行查看或修改", null, true,
+                () -> openSystem("android.settings.PRIVATE_DNS_SETTINGS", Settings.ACTION_WIRELESS_SETTINGS)));
+        dnsSlot.addView(dnsCard);
 
+        gpsSlot.removeAllViews();
         String agps = read("assisted_gps_enabled");
-        gpsValues.setText("辅助 GPS：" + ("1".equals(agps) ? "开启" : "0".equals(agps) ? "关闭" : agps)
-                + "\nSUPL 主机：" + read("assisted_gps_supl_host")
-                + "\nSUPL 端口：" + read("assisted_gps_supl_port")
-                + "\n时间服务器：" + read("ntp_server"));
+        String agpsLabel = "1".equals(agps) ? "开启" : "0".equals(agps) ? "关闭" : agps;
+        LinearLayout gpsCard = UiWidgets.card(this, tokens);
+        gpsCard.addView(UiWidgets.kvRow(this, tokens, "辅助 GPS", null, agpsLabel, "1".equals(agps), false));
+        gpsCard.addView(UiWidgets.divider(this, tokens));
+        gpsCard.addView(UiWidgets.kvRow(this, tokens, "SUPL 主机", read("assisted_gps_supl_host"), null, false, false));
+        gpsCard.addView(UiWidgets.divider(this, tokens));
+        gpsCard.addView(UiWidgets.kvRow(this, tokens, "SUPL 端口", read("assisted_gps_supl_port"), null, false, false));
+        gpsCard.addView(UiWidgets.divider(this, tokens));
+        gpsCard.addView(UiWidgets.kvRow(this, tokens, "时间服务器", read("ntp_server"), null, false, false));
+        gpsCard.addView(UiWidgets.divider(this, tokens));
+        gpsCard.addView(UiWidgets.actionRow(this, tokens, UiIcons.Kind.SETTINGS,
+                "打开定位设置", "在系统设置中自行查看或修改", null, true,
+                () -> openSystem(Settings.ACTION_LOCATION_SOURCE_SETTINGS, Settings.ACTION_SETTINGS)));
+        gpsSlot.addView(gpsCard);
 
+        compatSlot.removeAllViews();
         SharedPreferences p = BridgePrefs.prefs(this);
         boolean chatgpt = p.getBoolean("chatgpt", false);
-        compatValues.setText(CompatibilityInfo.deviceLine(Build.VERSION.SDK_INT, Build.MODEL)
-                + "\n" + CompatibilityInfo.assistantLine(
+        LinearLayout compatCard = UiWidgets.card(this, tokens);
+        compatCard.addView(UiWidgets.kvRow(this, tokens, "设备与接口",
+                CompatibilityInfo.deviceLine(Build.VERSION.SDK_INT, Build.MODEL), null, false, false));
+        compatCard.addView(UiWidgets.divider(this, tokens));
+        compatCard.addView(UiWidgets.kvRow(this, tokens, "助手状态",
+                CompatibilityInfo.assistantLine(
                         chatgpt,
                         !chatgpt && GoogleSession.selected(this),
                         AppTrust.trusted(this, AppTrust.GOOGLE),
                         AppTrust.trusted(this, AppTrust.GEMINI),
-                        AppTrust.trusted(this, "com.openai.chatgpt"))
-                + "\n" + CompatibilityInfo.proxyLine(FlClash.compatState(this)));
+                        AppTrust.trusted(this, "com.openai.chatgpt")), null, false, false));
+        compatCard.addView(UiWidgets.divider(this, tokens));
+        compatCard.addView(UiWidgets.kvRow(this, tokens, "代理联动",
+                CompatibilityInfo.proxyLine(FlClash.compatState(this)), null, false, false));
+        compatSlot.addView(compatCard);
     }
 
     private void openSystem(String primary, String fallback) {

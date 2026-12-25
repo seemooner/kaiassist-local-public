@@ -34,6 +34,7 @@ public final class CircleSettingsActivity extends ThemedActivity {
         BridgePrefs.clearStaleVtouch(this, BridgeService.version(this));
 
         LinearLayout panel = UiWidgets.rootPanel(this, tokens);
+        panel.addView(UiWidgets.pageHeader(this, tokens, "画圈搜索", null, false, false));
         panel.addView(UiWidgets.riskBanner(this, tokens,
                 "屏幕分享提示：触发画圈搜索后，系统可能将当前屏幕截图与上下文发送给 Google 云端。处理敏感信息前请先关闭相关入口。"));
         UiWidgets.addGap(this, panel, UiTokens.GAP);

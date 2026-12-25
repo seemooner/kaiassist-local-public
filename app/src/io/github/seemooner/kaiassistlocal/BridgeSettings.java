@@ -49,6 +49,7 @@ public final class BridgeSettings extends ThemedActivity {
         BridgePrefs.clearStaleVtouch(this, BridgeService.version(this));
 
         LinearLayout panel = UiWidgets.rootPanel(this, tokens);
+        panel.addView(UiWidgets.pageHeader(this, tokens, "小V 桥接与首次配置", null, false, false));
 
         heroSlot = new LinearLayout(this);
         heroSlot.setOrientation(LinearLayout.VERTICAL);

@@ -10,7 +10,8 @@ import java.util.*;
 
 public final class BadgePanel extends ThemedActivity {
     private SharedPreferences prefs;
-    private TextView stateText, summaryText;
+    private LinearLayout stateSlot;
+    private TextView summaryText;
     private EditText names;
     private boolean bindingText, dirty;
 
@@ -18,7 +19,7 @@ public final class BadgePanel extends ThemedActivity {
         @Override public void run() {
             if (isFinishing() || isDestroyed()) return;
             updateStatus();
-            stateText.postDelayed(this, 1500);
+            stateSlot.postDelayed(this, 1500);
         }
     };
 
@@ -32,21 +33,27 @@ public final class BadgePanel extends ThemedActivity {
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
-        setTitle("通知与桌面角标");
         prefs = getSharedPreferences("badges", MODE_PRIVATE);
 
         LinearLayout panel = UiWidgets.rootPanel(this, tokens);
+        panel.addView(UiWidgets.pageHeader(this, tokens, "通知与桌面角标", null, false, false));
+
         panel.addView(UiWidgets.infoBox(this, tokens,
-                "系统通知访问权限覆盖所有通知。本应用只统计当前用户指定应用的活动通知，不读取标题或正文；分组摘要、常驻通知和秘密通知不计入。条数不等于未读消息数。启用后会向 Vivo 系统桌面请求显示数量，旁人可能看到，桌面也可能忽略请求。"));
+                "系统通知访问权限覆盖所有通知。本应用只统计当前用户指定应用的活动通知，不读取标题或正文；分组摘要、常驻通知和秘密通知不计入。条数不等于未读消息数。"));
 
         panel.addView(UiWidgets.sectionTitle(this, tokens, "运行状态"));
-        LinearLayout statusCard = UiWidgets.card(this, tokens);
-        stateText = paddedText(13.5f, colors.ink);
-        statusCard.addView(stateText);
-        statusCard.addView(UiWidgets.divider(this, tokens));
-        summaryText = paddedText(13f, colors.muted);
-        statusCard.addView(summaryText);
-        panel.addView(statusCard);
+        stateSlot = new LinearLayout(this);
+        stateSlot.setOrientation(LinearLayout.VERTICAL);
+        panel.addView(stateSlot);
+
+        UiWidgets.addGap(this, panel, 8);
+        summaryText = new TextView(this);
+        summaryText.setTextSize(13);
+        summaryText.setTextColor(colors.muted);
+        summaryText.setLineSpacing(dp(2), 1f);
+        summaryText.setPadding(dp(12), dp(10), dp(12), dp(10));
+        summaryText.setBackground(UiWidgets.rounded(this, tokens.surfaceSoft, tokens.divider, 12));
+        panel.addView(summaryText);
 
         panel.addView(UiWidgets.sectionTitle(this, tokens, "统计名单（1–20 个应用）"));
         LinearLayout editCard = UiWidgets.card(this, tokens);
@@ -67,7 +74,7 @@ public final class BadgePanel extends ThemedActivity {
         names.setTextColor(colors.ink);
         names.setHintTextColor(colors.muted);
         names.setPadding(dp(12), dp(10), dp(12), dp(10));
-        names.setBackground(UiWidgets.rounded(this, tokens.base.paper, tokens.divider, 12));
+        names.setBackground(UiWidgets.rounded(this, tokens.surfaceSoft, tokens.divider, 12));
         names.setFilterTouchesWhenObscured(true);
         names.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
@@ -84,7 +91,7 @@ public final class BadgePanel extends ThemedActivity {
 
         panel.addView(UiWidgets.sectionTitle(this, tokens, "停止与撤权（两步独立）"));
         LinearLayout stopCard = UiWidgets.card(this, tokens);
-        stopCard.addView(UiWidgets.actionRow(this, tokens, null,
+        stopCard.addView(UiWidgets.actionRow(this, tokens, UiIcons.Kind.BELL,
                 "停止统计并清除名单",
                 "仅停止应用内统计并尝试将桌面角标清零（无法恢复原数字）；不会撤销系统通知访问权限。",
                 null, false, () -> {
@@ -95,7 +102,7 @@ public final class BadgePanel extends ThemedActivity {
                     Toast.makeText(this, "已停止统计。如需彻底撤权，请在下方打开系统通知访问设置。", Toast.LENGTH_LONG).show();
                 }));
         stopCard.addView(UiWidgets.divider(this, tokens));
-        stopCard.addView(UiWidgets.actionRow(this, tokens, null,
+        stopCard.addView(UiWidgets.actionRow(this, tokens, UiIcons.Kind.SHIELD,
                 "打开系统通知访问设置",
                 "在此手动授予或撤销系统级通知使用权",
                 null, true, () -> UiGuards.openSettings(
@@ -142,17 +149,8 @@ public final class BadgePanel extends ThemedActivity {
     }
 
     @Override protected void onPause() {
-        if (stateText != null) stateText.removeCallbacks(refresh);
+        if (stateSlot != null) stateSlot.removeCallbacks(refresh);
         super.onPause();
-    }
-
-    private TextView paddedText(float size, int color) {
-        TextView tv = new TextView(this);
-        tv.setTextSize(size);
-        tv.setTextColor(color);
-        tv.setLineSpacing(dp(3), 1f);
-        tv.setPadding(dp(14), dp(12), dp(14), dp(12));
-        return tv;
     }
 
     private void loadPackages() {
@@ -168,12 +166,24 @@ public final class BadgePanel extends ThemedActivity {
     }
 
     private void updateStatus() {
+        if (stateSlot == null || isFinishing() || isDestroyed()) return;
         boolean on = prefs.getBoolean("enabled", false);
-        Boolean perm = BadgeListener.isConnected() ? Boolean.TRUE : RecoveryPanel.notificationListenerEnabled(this);
+        boolean connected = BadgeListener.isConnected();
+        Boolean perm = connected ? Boolean.TRUE : RecoveryPanel.notificationListenerEnabled(this);
         String permLabel = perm == null ? "未知" : (perm ? "已授权" : "未授权");
-        stateText.setText("本地统计开关：" + (on ? "已开启" : "已停止")
-                + "\n系统通知授权：" + permLabel
-                + "\n监听服务连接：" + (BadgeListener.isConnected() ? "已连接" : "未连接"));
+
+        stateSlot.removeAllViews();
+        LinearLayout card = UiWidgets.card(this, tokens);
+        card.addView(UiWidgets.kvRow(this, tokens, "本地统计开关", null,
+                on ? "已开启" : "已停止", on, false));
+        card.addView(UiWidgets.divider(this, tokens));
+        card.addView(UiWidgets.kvRow(this, tokens, "系统通知授权", null,
+                permLabel, Boolean.TRUE.equals(perm), on && !Boolean.TRUE.equals(perm)));
+        card.addView(UiWidgets.divider(this, tokens));
+        card.addView(UiWidgets.kvRow(this, tokens, "监听服务连接", null,
+                connected ? "已连接" : "未连接", connected, on && !connected));
+        stateSlot.addView(card);
+
         summaryText.setText(on
                 ? BadgeListener.summary(new TreeSet<>(prefs.getStringSet("packages", Collections.emptySet())))
                 : "已停止本地统计（停止不会自动撤销系统授权）");
