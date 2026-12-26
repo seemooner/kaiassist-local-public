@@ -2,6 +2,13 @@
 
 本文档承接从 `README.md` 迁出的历史开发轮次说明。文中早期快照里的“尚未验证”“待真机验证”均指对应开发轮次当时的状态；已核验的真机结论请以 [验收汇总](ACCEPTANCE-SUMMARY.md) 为准。
 
+## v1.2.1（CI 与供应链加固，APK 版本保持 1.2.0 / versionCode 120）
+
+- 锁哈希 Android SDK 引导（`scripts/bootstrap-sdk.ps1`，`397340a`、`ee2a77e`）：为 `build-tools;35.0.0`、`platforms;android-34`、`platforms;android-36` 三份官方 Google 归档强制校验 SHA-1 与 SHA-256（无跳过路径）；在同一只读文件流内先验签再解压至临时目录，彻底消除缓存校验 TOCTOU；检测到已有 SDK 目标目录时直接报错保护，拒绝覆盖或删除；拦截路径穿越、`*?` 通配符、段尾点/空格、Windows 保留设备名及多根目录；增加条目数上限（`25000`）与流式累计字节上限（`512 MiB`）以及最多 3 次带退避下载重试（独立 `.tmp` 文件隔离）。
+- 自动化回归与精确负例门禁：`tests/BootstrapSdk.ps1` 覆盖冷/暖/重试安装及 12 项负例（缺/错 SHA-1 与 SHA-256、已有 SDK 保护、损坏 ZIP 缓存、保留设备名、通配符、尾随点、多根目录、双配额上限）；`tests/BuildNegative.ps1` 在隔离副本先跑通未篡改正向基线构建，再对注入 `INTERNET` 权限、启用 `canTakeScreenshot="true"`、破损资源 XML、非法 Java 源码 4 类负例执行精确特征断言。
+- 双 API 完整 APK 构建 CI 与 PS 7 兼容（`.github/workflows/ci.yml`，`f0f95a6`、`71f5951`）：保留 `permissions: contents: read` 与 `Offline checks (PS 5.1 & PS 7)`（新增双壳运行 `BootstrapSdk.ps1`）；新增 `apk-build` 矩阵（`windows-latest`、`temurin 21`、API `34` & `36`），仅缓存原始 ZIP 并每次解压至全新独立目录，拆分为 4 个独立验证步骤并输出失败 annotation，严格匹配唯一 `unsigned.apk`，`always()` 清理 `build` 与临时 SDK 并扫描 `.github/workflows/` 全部 `.yml/.yaml` 严禁上传任何 APK 或构建产物；补齐 `NO_COLOR: '1'` 并在 `tests/DeviceResults.ps1`、`tests/NativeVoice.ps1`、`tests/BuildNegative.ps1` 中统一剥离 ANSI 转义序列。
+- 本次 `app/` 源码、资源、权限与组件零变更（APK 版本号保持 `1.2.0 / versionCode 120`，无需重签或重装）。经 Codex 复验、Vertex Carbon 终审（`APPROVED`，0 阻塞）及 GitHub Actions PR #1 全量 3 个任务实跑通过（运行编号 `51956602111`）。
+
 ## v1.2.0（versionCode 120）
 
 - 诊断与布局收口（`68eefc2`）：新增 `OverlayResultText.needsAssistantReset()` 与重置引导文案，`RecoveryPanel` 顶部增加风险横幅并置顶助手重置入口；新增 `UiTokens.MAX_CONTENT_DP = 640` 横屏居中约束与 `UiWidgets.setSwitchEnabled` 禁用态视觉统一；优化 `BridgeSettings` 与 `CircleSettingsActivity` 窄屏换行、折叠箭头与开关对称禁用；`BadgePanel` 与 `BlockedAppsActivity` 保留 `setSaveEnabled(false)` 防旋转误脏；扩充 `OverlayResultTextTest`（38 项）与 `ThemeContrastTest`（843 项）。
