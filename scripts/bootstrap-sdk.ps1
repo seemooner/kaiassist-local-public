@@ -1,3 +1,4 @@
+# Use a fresh -Sdk for each run. Only ZIPs in -CacheDir may be reused.
 [CmdletBinding()]
 param(
     [string]$Sdk = $env:ANDROID_HOME,
@@ -8,6 +9,7 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $ProgressPreference = 'SilentlyContinue'
+Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
 if ([string]::IsNullOrWhiteSpace($Sdk)) {
@@ -34,15 +36,18 @@ if ($selectedPlatforms.Count -eq 0) {
 $defaultCache = Join-Path $Sdk '.bootstrap-cache'
 $usingDefaultCache = [string]::IsNullOrWhiteSpace($CacheDir)
 $cacheRoot = if ($usingDefaultCache) { $defaultCache } else { [IO.Path]::GetFullPath($CacheDir) }
+$maxArchiveEntries = 25000
+$maxExtractedBytes = [int64]536870912
+$maxDownloadAttempts = 3
 
 # Official Google Android SDK archives pinned against repository2-3.xml SHA-1.
-# Sha256 is strictly enforced whenever populated; printed on download for pinning.
+# SHA-256 is pinned separately. Both digests are mandatory, including on cache hits.
 $catalog = @{
     'build-tools;35.0.0' = @{
         Url = 'https://dl.google.com/android/repository/build-tools_r35_windows.zip'
         File = 'build-tools_r35_windows.zip'
         Sha1 = 'af059bb67cf7786f45ee0db85e2d24985df1b4b6'
-        Sha256 = ''
+        Sha256 = '5753C679A1B90BCF6FBC9945A2CE39DFB9E74F1DF0831A1E1866AE5B594326F0'
         TargetRel = 'build-tools/35.0.0'
         Required = @('aapt2.exe', 'aapt.exe', 'zipalign.exe', 'lib/d8.jar', 'lib/apksigner.jar')
     }
@@ -58,7 +63,7 @@ $catalog = @{
         Url = 'https://dl.google.com/android/repository/platform-36_r02.zip'
         File = 'platform-36_r02.zip'
         Sha1 = '2c1a80dd4d9f7d0e6dd336ec603d9b5c55a6f576'
-        Sha256 = ''
+        Sha256 = '37607369A28C5B640B3A7998868D45898EBCB777565A0E85F9ACF36F29631D2E'
         TargetRel = 'platforms/android-36'
         Required = @('android.jar')
     }
@@ -74,44 +79,23 @@ function Test-PackageReady([string]$BaseDir, [string[]]$RequiredFiles) {
     return $true
 }
 
-function Assert-ArchiveHashes([string]$Path, [hashtable]$Pkg) {
-    $sha1 = (Get-FileHash -LiteralPath $Path -Algorithm SHA1).Hash.ToLowerInvariant()
-    $sha256 = (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToUpperInvariant()
-    if ($sha1 -cne $Pkg.Sha1.ToLowerInvariant()) {
+function Assert-ArchiveHashes([IO.Stream]$Stream, [hashtable]$Pkg) {
+    $sha1 = (Get-FileHash -InputStream $Stream -Algorithm SHA1).Hash
+    if ($sha1 -ine $Pkg.Sha1) {
         throw "SHA-1 mismatch for $($Pkg.File): got $sha1, expected $($Pkg.Sha1)"
     }
-    if (-not [string]::IsNullOrEmpty($Pkg.Sha256) -and $sha256 -cne $Pkg.Sha256.ToUpperInvariant()) {
+    $Stream.Position = 0
+    $sha256 = (Get-FileHash -InputStream $Stream -Algorithm SHA256).Hash
+    if ($sha256 -ine $Pkg.Sha256) {
         throw "SHA-256 mismatch for $($Pkg.File): got $sha256, expected $($Pkg.Sha256)"
     }
+    $Stream.Position = 0
     Write-Host "Verified archive $($Pkg.File): SHA1=$sha1 SHA256=$sha256"
-}
-
-function Get-VerifiedArchive([hashtable]$Pkg) {
-    New-Item -ItemType Directory -Force -Path $cacheRoot | Out-Null
-    $dest = Join-Path $cacheRoot $Pkg.File
-    $downloaded = $false
-    if (-not (Test-Path -LiteralPath $dest -PathType Leaf)) {
-        $tmp = "$dest.tmp"
-        if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Force }
-        try {
-            Write-Host "Downloading $($Pkg.File) from Google repository..."
-            Invoke-WebRequest -Uri $Pkg.Url -OutFile $tmp -UseBasicParsing -TimeoutSec 300
-            Assert-ArchiveHashes $tmp $Pkg
-            Move-Item -LiteralPath $tmp -Destination $dest -Force
-            $downloaded = $true
-        } catch {
-            if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Force }
-            throw
-        }
-    } else {
-        Assert-ArchiveHashes $dest $Pkg
-    }
-    return @{ Path = $dest; Downloaded = $downloaded }
 }
 
 function Test-SafeZipPath([string]$RawName) {
     if ([string]::IsNullOrEmpty($RawName)) { throw 'Empty zip entry name' }
-    if ($RawName -match '[\x00-\x1F\x7F"<>|]') { throw "Unsafe control or illegal character in zip entry: $RawName" }
+    if ($RawName -match '[\x00-\x1F\x7F"<>|*?]') { throw "Unsafe control or illegal character in zip entry: $RawName" }
     $norm = $RawName -replace '\\', '/'
     if ($norm.StartsWith('/', [StringComparison]::Ordinal) -or $norm.Contains(':') -or $norm.Contains('//')) {
         throw "Unsafe zip entry path: $RawName"
@@ -122,11 +106,44 @@ function Test-SafeZipPath([string]$RawName) {
         if ($seg -ceq '' -or $seg -ceq '.' -or $seg -ceq '..') {
             throw "Unsafe zip entry segment in path: $RawName"
         }
+        if ($seg.EndsWith('.', [StringComparison]::Ordinal) -or $seg.EndsWith(' ', [StringComparison]::Ordinal)) {
+            throw "Unsafe trailing dot or space in zip entry segment: $RawName"
+        }
+        $base = $seg.Split('.')[0]
+        if ($base -match '^(?i)(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$') {
+            throw "Unsafe zip entry segment (reserved Windows device name): $RawName"
+        }
     }
     return $norm
 }
 
-function Expand-SafePackage([string]$ArchivePath, [string]$TargetDir, [string[]]$RequiredFiles) {
+function Copy-BoundedEntry([IO.Compression.ZipArchiveEntry]$Entry, [string]$DestPath, [ref][int64]$TotalBytes, [int64]$LimitBytes, [string]$EntryLabel) {
+    if ($Entry.Length -lt 0 -or ($TotalBytes.Value + $Entry.Length) -gt $LimitBytes) {
+        throw "Archive extracted size exceeds limit ($LimitBytes bytes) at entry: $EntryLabel"
+    }
+    $buf = [byte[]]::new(65536)
+    $inStream = $Entry.Open()
+    try {
+        $outStream = [IO.File]::Create($DestPath)
+        try {
+            while (($read = $inStream.Read($buf, 0, $buf.Length)) -gt 0) {
+                $TotalBytes.Value += $read
+                if ($TotalBytes.Value -gt $LimitBytes) {
+                    throw "Archive extracted size exceeds limit ($LimitBytes bytes) while extracting: $EntryLabel"
+                }
+                $outStream.Write($buf, 0, $read)
+            }
+        } finally {
+            $outStream.Dispose()
+        }
+    } finally {
+        $inStream.Dispose()
+    }
+}
+
+function Expand-SafePackage([IO.Stream]$Stream, [string]$TargetDir, [hashtable]$Pkg) {
+    # Verify and extract the very same open file, never reopen a cache path after checking it.
+    Assert-ArchiveHashes $Stream $Pkg
     $tmpRoot = Join-Path $Sdk '.bootstrap-tmp'
     $staging = Join-Path $tmpRoot ([guid]::NewGuid().ToString())
     New-Item -ItemType Directory -Force -Path $staging | Out-Null
@@ -135,11 +152,14 @@ function Expand-SafePackage([string]$ArchivePath, [string]$TargetDir, [string[]]
         $stagingFull += [IO.Path]::DirectorySeparatorChar
     }
     try {
-        $zip = [IO.Compression.ZipFile]::OpenRead($ArchivePath)
+        $zip = [IO.Compression.ZipArchive]::new($Stream, [IO.Compression.ZipArchiveMode]::Read, $true)
         try {
             $entries = $zip.get_Entries()
             if ($null -eq $entries -or $entries.Count -eq 0) {
-                throw "Archive contains no entries: $ArchivePath"
+                throw "Archive contains no entries: $($Pkg.File)"
+            }
+            if ($entries.Count -gt $maxArchiveEntries) {
+                throw "Archive entry count exceeds limit ($maxArchiveEntries): $($entries.Count) in $($Pkg.File)"
             }
             $roots = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
             $validated = [Collections.Generic.List[hashtable]]::new()
@@ -150,9 +170,10 @@ function Expand-SafePackage([string]$ArchivePath, [string]$TargetDir, [string[]]
                 $validated.Add(@{ Entry = $entry; Norm = $norm })
             }
             if ($roots.Count -ne 1) {
-                throw "Expected exactly 1 top-level directory in $ArchivePath, found $($roots.Count): $(@($roots) -join ', ')"
+                throw "Expected exactly 1 top-level directory in $($Pkg.File), found $($roots.Count): $(@($roots) -join ', ')"
             }
             $prefix = (@($roots)[0]) + '/'
+            $totalBytes = [int64]0
             foreach ($item in $validated) {
                 $norm = $item.Norm
                 if ($norm -ceq (@($roots)[0]) -or $norm -ceq $prefix) { continue }
@@ -175,21 +196,19 @@ function Expand-SafePackage([string]$ArchivePath, [string]$TargetDir, [string[]]
                     if (-not (Test-Path -LiteralPath $parent -PathType Container)) {
                         New-Item -ItemType Directory -Force -Path $parent | Out-Null
                     }
-                    [IO.Compression.ZipFileExtensions]::ExtractToFile($item.Entry, $dest, $true)
+                    Copy-BoundedEntry $item.Entry $dest ([ref]$totalBytes) $maxExtractedBytes $norm
                 }
             }
         } finally {
             $zip.Dispose()
         }
-        if (-not (Test-PackageReady $staging $RequiredFiles)) {
+        if (-not (Test-PackageReady $staging $Pkg.Required)) {
             throw "Extracted package missing required files in $TargetDir"
         }
         $targetParent = Split-Path -Parent $TargetDir
         New-Item -ItemType Directory -Force -Path $targetParent | Out-Null
-        if (Test-Path -LiteralPath $TargetDir) {
-            Remove-Item -LiteralPath $TargetDir -Recurse -Force
-        }
-        Move-Item -LiteralPath $staging -Destination $TargetDir
+        # Refuse a target that appeared after preflight, even if it looks complete.
+        [IO.Directory]::Move($staging, $TargetDir)
     } finally {
         if (Test-Path -LiteralPath $staging) {
             Remove-Item -LiteralPath $staging -Recurse -Force
@@ -206,21 +225,53 @@ foreach ($p in $selectedPlatforms) {
     $requested.Add("platforms;android-$p")
 }
 
-New-Item -ItemType Directory -Force -Path $Sdk | Out-Null
+foreach ($pkg in $catalog.Values) {
+    if ($pkg.Sha1 -notmatch '\A[0-9a-f]{40}\z' -or $pkg.Sha256 -notmatch '\A[0-9a-f]{64}\z') {
+        throw "Invalid or missing SDK hash pin for $($pkg.File)"
+    }
+}
+foreach ($id in $requested) {
+    if (Test-Path -LiteralPath (Join-Path $Sdk $catalog[$id].TargetRel)) {
+        throw "SDK target already exists for $id. Use a fresh -Sdk directory and reuse only -CacheDir."
+    }
+}
+
+New-Item -ItemType Directory -Force -Path $cacheRoot | Out-Null
 foreach ($id in $requested) {
     $pkg = $catalog[$id]
     $targetDir = Join-Path $Sdk $pkg.TargetRel
-    if (Test-PackageReady $targetDir $pkg.Required) {
-        Write-Output "SDK component ready (existing): $id"
-        continue
-    }
-    $archive = Get-VerifiedArchive $pkg
+    $cached = Join-Path $cacheRoot $pkg.File
+    $archive = $cached
+    $download = -not (Test-Path -LiteralPath $cached -PathType Leaf)
     try {
-        Expand-SafePackage $archive.Path $targetDir $pkg.Required
+        if ($download) {
+            $archive = "$cached.$([guid]::NewGuid()).tmp"
+            for ($attempt = 1; $attempt -le $maxDownloadAttempts; $attempt++) {
+                try {
+                    Write-Host "Downloading $($pkg.File) from Google repository (attempt $attempt/$maxDownloadAttempts)..."
+                    Invoke-WebRequest -Uri $pkg.Url -OutFile $archive -UseBasicParsing -TimeoutSec 300
+                    break
+                } catch {
+                    if (Test-Path -LiteralPath $archive) { Remove-Item -LiteralPath $archive -Force }
+                    if ($attempt -ge $maxDownloadAttempts) { throw }
+                    Write-Host "Download failed for $($pkg.File) (attempt $attempt/$maxDownloadAttempts): $($_.Exception.Message). Retrying..."
+                    Start-Sleep -Seconds (2 * $attempt)
+                }
+            }
+        }
+        $stream = [IO.File]::OpenRead($archive)
+        try {
+            Expand-SafePackage $stream $targetDir $pkg
+        } finally {
+            $stream.Dispose()
+        }
+        if ($download -and $KeepArchives) {
+            [IO.File]::Move($archive, $cached)
+        }
         Write-Output "SDK component installed: $id"
     } finally {
-        if (-not $KeepArchives -and $archive.Downloaded -and (Test-Path -LiteralPath $archive.Path)) {
-            Remove-Item -LiteralPath $archive.Path -Force
+        if ($download -and (Test-Path -LiteralPath $archive)) {
+            Remove-Item -LiteralPath $archive -Force
         }
     }
 }

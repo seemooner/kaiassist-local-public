@@ -32,7 +32,7 @@ function Clear-BuildOutputs([string]$Root) {
     }
 }
 
-function Invoke-NegativeCase([string]$Label, [scriptblock]$Mutate, [scriptblock]$Restore, [string]$ExpectedPattern) {
+function Invoke-NegativeCase([string]$Label, [scriptblock]$Mutate, [scriptblock]$Restore, [string[]]$ExpectedPatterns) {
     try {
         & $Mutate
         $prevPref = $ErrorActionPreference
@@ -47,8 +47,10 @@ function Invoke-NegativeCase([string]$Label, [scriptblock]$Mutate, [scriptblock]
         if ($exitCode -eq 0) {
             throw "Negative case '$Label' unexpectedly succeeded (exit 0): $text"
         }
-        if ($text -notmatch $ExpectedPattern) {
-            throw "Negative case '$Label' failed with unexpected output (expected '$ExpectedPattern'): $text"
+        foreach ($pattern in $ExpectedPatterns) {
+            if ($text -notmatch $pattern) {
+                throw "Negative case '$Label' failed with unexpected output (missing '$pattern'): $text"
+            }
         }
         Write-Output "Rejected (expected): $Label"
         $script:count++
@@ -79,6 +81,26 @@ try {
     $brokenResPath = Join-Path $work 'app/res/values/broken_ci_negative.xml'
     $brokenJavaPath = Join-Path $work 'app/src/io/github/seemooner/kaiassistlocal/BrokenCiNegative.java'
 
+    # 0. Positive baseline build on the unmodified isolated copy
+    $prevPref = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $baseLines = @(& $shellExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $work 'scripts/build.ps1') -Sdk $Sdk -Platform $Platform 2>&1)
+        $baseExit = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $prevPref
+    }
+    $baseText = ($baseLines | ForEach-Object { "$_" }) -join "`n"
+    if ($baseExit -ne 0) {
+        throw "Baseline build failed on unmodified copy (exit $baseExit): $baseText"
+    }
+    $baseApks = @($baseLines | ForEach-Object { "$_".Trim() } | Where-Object { $_ -cmatch '^build/[0-9a-fA-F-]+/unsigned\.apk$' })
+    if ($baseApks.Count -ne 1 -or -not (Test-Path -LiteralPath (Join-Path $work $baseApks[0]) -PathType Leaf)) {
+        throw "Baseline build did not emit exactly one unsigned.apk (matched $($baseApks.Count)): $baseText"
+    }
+    Clear-BuildOutputs $work
+    Write-Output "Baseline build passed (platform $Platform)"
+
     # 1. Extra INTERNET permission must fail check/manifest gates
     Invoke-NegativeCase 'extra-internet-permission' {
         $mut = $manifestOrig -replace '<application', "<uses-permission android:name=`"android.permission.INTERNET`"/>`n    <application"
@@ -86,7 +108,7 @@ try {
         [IO.File]::WriteAllText($manifestPath, $mut, [Text.UTF8Encoding]::new($false))
     } {
         [IO.File]::WriteAllText($manifestPath, $manifestOrig, [Text.UTF8Encoding]::new($false))
-    } 'Privacy regression|Manifest check failed|permission'
+    } @('Privacy regression', 'android\.permission\.INTERNET')
 
     # 2. Enabling canTakeScreenshot must fail manifest capability check
     Invoke-NegativeCase 'screenshot-capability-enabled' {
@@ -95,7 +117,7 @@ try {
         [IO.File]::WriteAllText($bridgePath, $mut, [Text.UTF8Encoding]::new($false))
     } {
         [IO.File]::WriteAllText($bridgePath, $bridgeOrig, [Text.UTF8Encoding]::new($false))
-    } 'Manifest check failed: screenshot capability'
+    } @('Manifest check failed: screenshot capability')
 
     # 3. Malformed resource XML must fail aapt2 compile
     Invoke-NegativeCase 'broken-resource-xml' {
@@ -103,17 +125,17 @@ try {
         [IO.File]::WriteAllText($brokenResPath, '<resources><string name="broken">unclosed</resources>', [Text.UTF8Encoding]::new($false))
     } {
         if (Test-Path -LiteralPath $brokenResPath) { Remove-Item -LiteralPath $brokenResPath -Force }
-    } 'aapt2\.exe failed|error:'
+    } @('broken_ci_negative\.xml', 'aapt2\.exe failed')
 
     # 4. Invalid Java source must fail javac compilation
     Invoke-NegativeCase 'broken-java-source' {
         [IO.File]::WriteAllText($brokenJavaPath, "package io.github.seemooner.kaiassistlocal;`nclass BrokenCiNegative { invalid syntax }`n", [Text.UTF8Encoding]::new($false))
     } {
         if (Test-Path -LiteralPath $brokenJavaPath) { Remove-Item -LiteralPath $brokenJavaPath -Force }
-    } 'javac failed|error:'
+    } @('BrokenCiNegative\.java', 'javac failed')
 
     if ($count -ne 4) { throw "Expected 4 negative cases, executed $count" }
-    Write-Output "BuildNegative tests: $count negative cases rejected (platform $Platform)"
+    Write-Output "BuildNegative tests: 1 baseline passed; $count negative cases rejected (platform $Platform)"
 } finally {
     if (Test-Path -LiteralPath $work) {
         Remove-Item -LiteralPath $work -Recurse -Force

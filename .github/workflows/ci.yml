@@ -107,6 +107,14 @@ jobs:
             Pop-Location
           }
 
+      - name: Test SDK verification and ZIP cache offline
+        shell: pwsh
+        run: |
+          foreach ($exe in 'powershell', 'pwsh') {
+            & $exe -NoProfile -ExecutionPolicy Bypass -File tests/BootstrapSdk.ps1
+            if ($LASTEXITCODE -ne 0) { throw "SDK tests failed on $exe" }
+          }
+
       - name: Verify repository hygiene
         shell: pwsh
         run: |
@@ -140,34 +148,41 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Cache bootstrapped Android SDK
+      - name: Cache Android SDK archives only
         uses: actions/cache@v4
         with:
-          path: ${{ runner.temp }}\kaiassist-sdk-api-${{ matrix.platform }}
-          key: kaiassist-sdk-win-v1-api-${{ matrix.platform }}-${{ hashFiles('scripts/bootstrap-sdk.ps1') }}
+          path: ${{ runner.temp }}/kaiassist-archives-${{ matrix.platform }}/*.zip
+          key: kaiassist-sdk-zips-v2-${{ matrix.platform }}-${{ hashFiles('scripts/bootstrap-sdk.ps1') }}
 
       - name: Bootstrap pinned Android SDK
+        id: bootstrap
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           Set-StrictMode -Version Latest
-          $sdk = Join-Path $env:RUNNER_TEMP 'kaiassist-sdk-api-${{ matrix.platform }}'
-          pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/bootstrap-sdk.ps1 -Sdk $sdk -Platforms ${{ matrix.platform }}
+          $cache = Join-Path $env:RUNNER_TEMP 'kaiassist-archives-${{ matrix.platform }}'
+          $sdk = Join-Path $env:RUNNER_TEMP ('kaiassist-sdk-' + [guid]::NewGuid())
+          pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/bootstrap-sdk.ps1 -Sdk $sdk -Platforms ${{ matrix.platform }} -CacheDir $cache -KeepArchives
           if ($LASTEXITCODE -ne 0) { throw "bootstrap-sdk.ps1 failed ($LASTEXITCODE)" }
+          "sdk=$sdk" >> $env:GITHUB_OUTPUT
 
       - name: Build, verify APK, and run negative tests
         shell: pwsh
+        env:
+          VERIFIED_SDK: ${{ steps.bootstrap.outputs.sdk }}
         run: |
           $ErrorActionPreference = 'Stop'
           Set-StrictMode -Version Latest
-          $sdk = Join-Path $env:RUNNER_TEMP 'kaiassist-sdk-api-${{ matrix.platform }}'
+          $sdk = $env:VERIFIED_SDK
+          if ([string]::IsNullOrWhiteSpace($sdk)) { throw 'Missing verified SDK path' }
           $buildOut = @(pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/build.ps1 -Sdk $sdk -Platform ${{ matrix.platform }})
           $buildOut | ForEach-Object { Write-Output $_ }
           if ($LASTEXITCODE -ne 0) { throw "scripts/build.ps1 failed ($LASTEXITCODE)" }
-          $apk = ($buildOut | Where-Object { -not [string]::IsNullOrWhiteSpace("$_") } | Select-Object -Last 1).Trim()
-          if (-not $apk.EndsWith('unsigned.apk', [StringComparison]::OrdinalIgnoreCase) -or -not (Test-Path -LiteralPath $apk -PathType Leaf)) {
-            throw "Expected unsigned.apk output from build.ps1, got: $apk"
+          $apkMatches = @($buildOut | ForEach-Object { "$_".Trim() } | Where-Object { $_ -cmatch '^build/[0-9a-fA-F-]+/unsigned\.apk$' })
+          if ($apkMatches.Count -ne 1 -or -not (Test-Path -LiteralPath $apkMatches[0] -PathType Leaf)) {
+            throw "Expected exactly one unsigned.apk output from build.ps1, matched $($apkMatches.Count): $($apkMatches -join ', ')"
           }
+          $apk = $apkMatches[0]
           pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/verify-apk.ps1 -Apk $apk -Sdk $sdk -AllowUnsigned
           if ($LASTEXITCODE -ne 0) { throw "scripts/verify-apk.ps1 failed ($LASTEXITCODE)" }
           pwsh -NoProfile -ExecutionPolicy Bypass -File tests/VerifyApk.ps1 -Sdk $sdk -Apk $apk
@@ -178,12 +193,21 @@ jobs:
       - name: Clean build output and enforce no APK upload
         if: always()
         shell: pwsh
+        env:
+          VERIFIED_SDK: ${{ steps.bootstrap.outputs.sdk }}
         run: |
           $ErrorActionPreference = 'Stop'
           Set-StrictMode -Version Latest
           if (Test-Path -LiteralPath 'build') { Remove-Item -LiteralPath 'build' -Recurse -Force }
-          $wf = Get-Content -LiteralPath '.github/workflows/ci.yml' -Raw -Encoding utf8
+          if (-not [string]::IsNullOrWhiteSpace($env:VERIFIED_SDK) -and (Test-Path -LiteralPath $env:VERIFIED_SDK)) {
+            Remove-Item -LiteralPath $env:VERIFIED_SDK -Recurse -Force
+          }
           $forbiddenAction = 'upload' + '-artifact'
-          if ($wf -match $forbiddenAction) {
-            throw 'CI workflow must not upload any build artifacts or APKs'
+          $workflows = @(Get-ChildItem -LiteralPath '.github/workflows' -File | Where-Object { $_.Extension -in '.yml', '.yaml' })
+          if ($workflows.Count -eq 0) { throw 'No workflow files found' }
+          foreach ($file in $workflows) {
+            $wf = Get-Content -LiteralPath $file.FullName -Raw -Encoding utf8
+            if ($wf -match $forbiddenAction) {
+              throw "CI workflow $($file.Name) must not upload any build artifacts or APKs"
+            }
           }
