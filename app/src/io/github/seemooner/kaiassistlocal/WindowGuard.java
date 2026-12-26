@@ -5,17 +5,23 @@ import java.util.*;
 final class WindowGuard {
     private final Set<String> blocked;
     private final Map<Integer,String> apps = new HashMap<>();
-    private boolean unsafe, assistantPresent, ime;
+    private boolean unsafe, blockedHit, assistantPresent, ime;
 
     void inputMethod() { ime = true; }
     boolean hasInputMethod() { return ime; }
     boolean safeForMic() { return !ime && singleSource(); }
+    boolean blockedDetected() { return blockedHit; }
     boolean blocksOverlay(String pkg) { return pkg != null && !"android".equals(pkg) && BlockedApps.blocks(blocked,pkg); }
 
     WindowGuard(Set<String> blocked) { this.blocked = blocked; }
 
     void add(int id, String pkg) {
-        if (id < 0 || !BlockedApps.valid(pkg) || BlockedApps.blocks(blocked,pkg)) {
+        if (id < 0 || !BlockedApps.valid(pkg)) {
+            unsafe = true;
+            return;
+        }
+        if (BlockedApps.blocks(blocked,pkg)) {
+            blockedHit = true;
             unsafe = true;
             return;
         }

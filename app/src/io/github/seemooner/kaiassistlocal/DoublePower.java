@@ -40,7 +40,10 @@ public final class DoublePower extends Activity {
         // An exported action alone does not prove a physical key press.
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("启动画圈搜索？")
-                .setMessage("返回上一屏后，系统可能将屏幕截图和上下文交给 Google。若没有主动双击电源键，请取消。")
+                .setMessage(CircleSourcePolicy.confirmMessage(
+                        CircleSourcePolicy.Entry.DOUBLE_POWER,
+                        CircleRequest.hasBlockedApps(this),
+                        BridgeService.canProbeWindows()))
                 .setNegativeButton("取消",(d,w) -> finish())
                 .setPositiveButton("继续",(d,w) -> {
                     if (allowed()) CircleRequest.powerConfirmed(this);
