@@ -43,7 +43,7 @@ function Invoke-NegativeCase([string]$Label, [scriptblock]$Mutate, [scriptblock]
         } finally {
             $ErrorActionPreference = $prevPref
         }
-        $text = ($lines | ForEach-Object { "$_" }) -join "`n"
+        $text = (($lines | ForEach-Object { "$_" }) -join "`n") -replace '\x1b\[[0-9;?]*[ -/]*[@-~]', ''
         if ($exitCode -eq 0) {
             throw "Negative case '$Label' unexpectedly succeeded (exit 0): $text"
         }
@@ -90,7 +90,7 @@ try {
     } finally {
         $ErrorActionPreference = $prevPref
     }
-    $baseText = ($baseLines | ForEach-Object { "$_" }) -join "`n"
+    $baseText = (($baseLines | ForEach-Object { "$_" }) -join "`n") -replace '\x1b\[[0-9;?]*[ -/]*[@-~]', ''
     if ($baseExit -ne 0) {
         throw "Baseline build failed on unmodified copy (exit $baseExit): $baseText"
     }

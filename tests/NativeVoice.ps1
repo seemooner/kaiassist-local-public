@@ -55,7 +55,7 @@ try {
             } finally {
                 $ErrorActionPreference = $prevEap
             }
-            $text = $out -join "`n"
+            $text = ($out -join "`n") -replace '\x1b\[[0-9;?]*[ -/]*[@-~]', ''
             if ($code -ne 0) { throw "Subprocess -File -Template failed from $cwd ($code): $text" }
             foreach ($g in 'NATIVE-PWR','NATIVE-VOI') {
                 if ($text -notmatch "(?s)Group\s*:\s*$g\b.*?Result\s*:\s*Incomplete") {
@@ -73,11 +73,11 @@ try {
             } finally {
                 $ErrorActionPreference = $prevEap
             }
-            $reqText = $reqOut -join "`n"
+            $reqText = ($reqOut -join "`n") -replace '\x1b\[[0-9;?]*[ -/]*[@-~]', ''
             if ($reqCode -eq 0 -or $reqText -notmatch 'Native voice acceptance incomplete or failed') {
                 throw "Subprocess -File -RequirePass did not fail as expected from $cwd ($reqCode): $reqText"
             }
-            $emptyText = $emptyOut -join "`n"
+            $emptyText = ($emptyOut -join "`n") -replace '\x1b\[[0-9;?]*[ -/]*[@-~]', ''
             if ($emptyCode -eq 0 -or $emptyText -notmatch 'Path cannot be empty') {
                 throw "Subprocess empty -Path did not fail as expected from $cwd ($emptyCode): $emptyText"
             }

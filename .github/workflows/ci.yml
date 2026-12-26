@@ -132,6 +132,8 @@ jobs:
     name: APK build & verify (API ${{ matrix.platform }})
     runs-on: windows-latest
     timeout-minutes: 25
+    env:
+      NO_COLOR: '1'
     strategy:
       fail-fast: false
       matrix:
