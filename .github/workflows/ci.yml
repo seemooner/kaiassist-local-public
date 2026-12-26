@@ -166,7 +166,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "bootstrap-sdk.ps1 failed ($LASTEXITCODE)" }
           "sdk=$sdk" >> $env:GITHUB_OUTPUT
 
-      - name: Build, verify APK, and run negative tests
+      - name: Build unsigned APK
+        id: build
         shell: pwsh
         env:
           VERIFIED_SDK: ${{ steps.bootstrap.outputs.sdk }}
@@ -174,21 +175,104 @@ jobs:
           $ErrorActionPreference = 'Stop'
           Set-StrictMode -Version Latest
           $sdk = $env:VERIFIED_SDK
-          if ([string]::IsNullOrWhiteSpace($sdk)) { throw 'Missing verified SDK path' }
-          $buildOut = @(pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/build.ps1 -Sdk $sdk -Platform ${{ matrix.platform }})
-          $buildOut | ForEach-Object { Write-Output $_ }
-          if ($LASTEXITCODE -ne 0) { throw "scripts/build.ps1 failed ($LASTEXITCODE)" }
+          if ([string]::IsNullOrWhiteSpace($sdk)) {
+            Write-Output '::error::Missing verified SDK path'
+            exit 1
+          }
+          $prevPref = $ErrorActionPreference
+          $ErrorActionPreference = 'Continue'
+          try {
+            $buildOut = @(pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/build.ps1 -Sdk $sdk -Platform ${{ matrix.platform }} 2>&1)
+            $code = $LASTEXITCODE
+          } finally {
+            $ErrorActionPreference = $prevPref
+          }
+          $buildOut | ForEach-Object { Write-Output "$_" }
+          if ($code -ne 0) {
+            $tail = ($buildOut | ForEach-Object { "$_".Trim() } | Where-Object { $_ } | Select-Object -Last 8) -join ' | '
+            $tail = $tail.Replace('%', '%25').Replace("`r", ' ').Replace("`n", ' ')
+            Write-Output "::error::build.ps1 failed ($code): $tail"
+            exit 1
+          }
           $apkMatches = @($buildOut | ForEach-Object { "$_".Trim() } | Where-Object { $_ -cmatch '^build/[0-9a-fA-F-]+/unsigned\.apk$' })
           if ($apkMatches.Count -ne 1 -or -not (Test-Path -LiteralPath $apkMatches[0] -PathType Leaf)) {
-            throw "Expected exactly one unsigned.apk output from build.ps1, matched $($apkMatches.Count): $($apkMatches -join ', ')"
+            $tail = ($buildOut | ForEach-Object { "$_".Trim() } | Where-Object { $_ } | Select-Object -Last 5) -join ' | '
+            $tail = $tail.Replace('%', '%25').Replace("`r", ' ').Replace("`n", ' ')
+            Write-Output "::error::Expected exactly one unsigned.apk output, matched $($apkMatches.Count): $tail"
+            exit 1
           }
-          $apk = $apkMatches[0]
-          pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/verify-apk.ps1 -Apk $apk -Sdk $sdk -AllowUnsigned
-          if ($LASTEXITCODE -ne 0) { throw "scripts/verify-apk.ps1 failed ($LASTEXITCODE)" }
-          pwsh -NoProfile -ExecutionPolicy Bypass -File tests/VerifyApk.ps1 -Sdk $sdk -Apk $apk
-          if ($LASTEXITCODE -ne 0) { throw "tests/VerifyApk.ps1 failed ($LASTEXITCODE)" }
-          pwsh -NoProfile -ExecutionPolicy Bypass -File tests/BuildNegative.ps1 -Sdk $sdk -Platform ${{ matrix.platform }}
-          if ($LASTEXITCODE -ne 0) { throw "tests/BuildNegative.ps1 failed ($LASTEXITCODE)" }
+          "apk=$($apkMatches[0])" >> $env:GITHUB_OUTPUT
+
+      - name: Verify unsigned APK
+        shell: pwsh
+        env:
+          VERIFIED_SDK: ${{ steps.bootstrap.outputs.sdk }}
+          BUILT_APK: ${{ steps.build.outputs.apk }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Set-StrictMode -Version Latest
+          $prevPref = $ErrorActionPreference
+          $ErrorActionPreference = 'Continue'
+          try {
+            $out = @(pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/verify-apk.ps1 -Apk $env:BUILT_APK -Sdk $env:VERIFIED_SDK -AllowUnsigned 2>&1)
+            $code = $LASTEXITCODE
+          } finally {
+            $ErrorActionPreference = $prevPref
+          }
+          $out | ForEach-Object { Write-Output "$_" }
+          if ($code -ne 0) {
+            $tail = ($out | ForEach-Object { "$_".Trim() } | Where-Object { $_ } | Select-Object -Last 8) -join ' | '
+            $tail = $tail.Replace('%', '%25').Replace("`r", ' ').Replace("`n", ' ')
+            Write-Output "::error::verify-apk.ps1 failed ($code): $tail"
+            exit 1
+          }
+
+      - name: Run VerifyApk fixtures
+        shell: pwsh
+        env:
+          VERIFIED_SDK: ${{ steps.bootstrap.outputs.sdk }}
+          BUILT_APK: ${{ steps.build.outputs.apk }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Set-StrictMode -Version Latest
+          $prevPref = $ErrorActionPreference
+          $ErrorActionPreference = 'Continue'
+          try {
+            $out = @(pwsh -NoProfile -ExecutionPolicy Bypass -File tests/VerifyApk.ps1 -Sdk $env:VERIFIED_SDK -Apk $env:BUILT_APK 2>&1)
+            $code = $LASTEXITCODE
+          } finally {
+            $ErrorActionPreference = $prevPref
+          }
+          $out | ForEach-Object { Write-Output "$_" }
+          if ($code -ne 0) {
+            $tail = ($out | ForEach-Object { "$_".Trim() } | Where-Object { $_ } | Select-Object -Last 8) -join ' | '
+            $tail = $tail.Replace('%', '%25').Replace("`r", ' ').Replace("`n", ' ')
+            Write-Output "::error::VerifyApk.ps1 failed ($code): $tail"
+            exit 1
+          }
+
+      - name: Run BuildNegative tests
+        shell: pwsh
+        env:
+          VERIFIED_SDK: ${{ steps.bootstrap.outputs.sdk }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Set-StrictMode -Version Latest
+          $prevPref = $ErrorActionPreference
+          $ErrorActionPreference = 'Continue'
+          try {
+            $out = @(pwsh -NoProfile -ExecutionPolicy Bypass -File tests/BuildNegative.ps1 -Sdk $env:VERIFIED_SDK -Platform ${{ matrix.platform }} 2>&1)
+            $code = $LASTEXITCODE
+          } finally {
+            $ErrorActionPreference = $prevPref
+          }
+          $out | ForEach-Object { Write-Output "$_" }
+          if ($code -ne 0) {
+            $tail = ($out | ForEach-Object { "$_".Trim() } | Where-Object { $_ } | Select-Object -Last 8) -join ' | '
+            $tail = $tail.Replace('%', '%25').Replace("`r", ' ').Replace("`n", ' ')
+            Write-Output "::error::BuildNegative.ps1 failed ($code): $tail"
+            exit 1
+          }
 
       - name: Clean build output and enforce no APK upload
         if: always()
