@@ -57,7 +57,7 @@ public final class CircleSettingsActivity extends ThemedActivity {
         tileHead.setOrientation(LinearLayout.VERTICAL);
         tileHead.setPadding(dp(14), dp(12), dp(14), dp(10));
         TextView tt = titleText("控制中心磁贴");
-        TextView td = descText("添加磁贴不会自动开启画圈或分享屏幕。可在隐私设置开启每次询问。");
+        TextView td = descText("添加磁贴不会自动开启画圈或分享屏幕。无障碍连接时发射前会核验前台排除名单；未连接且已配置排除名单时自动要求单次确认，也可在隐私设置开启每次询问。");
         tileHead.addView(tt);
         tileHead.addView(td);
         LinearLayout.LayoutParams tagLp = new LinearLayout.LayoutParams(

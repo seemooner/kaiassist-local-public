@@ -44,6 +44,13 @@ public class WindowGuardTest {
         assert !snapshot().blocksOverlay("android");
         assert !snapshot().blocksOverlay(null);
         assert !noList.blocksOverlay("com.bank.app");
+        assert !snapshot().blockedDetected();
+        assert !snapshot(safe).blockedDetected();
+        assert !snapshot(safe, overlay).blockedDetected();
+        assert !snapshot(safe, null).blockedDetected();
+        assert !snapshot(safe, "bad").blockedDetected();
+        assert snapshot(safe, "com.bank.app").blockedDetected();
+        assert !noList.blockedDetected();
         System.out.println("WindowGuard checks passed");
     }
 }

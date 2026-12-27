@@ -56,7 +56,7 @@ public final class PrivacyPanel extends ThemedActivity {
         LinearLayout shareCard = UiWidgets.card(this, tokens);
         askTileBox = UiWidgets.switchRow(this, tokens, shareCard,
                 "点击画圈搜索磁贴后再次询问",
-                "仅影响控制中心磁贴。双击电源始终询问，长按搜索条与智慧识屏开启后可直接触发。",
+                "仅影响控制中心磁贴；若已配置排除名单且无障碍未连接，将自动弹出单次确认。双击电源始终询问，长按搜索条与智慧识屏开启后可直接触发。",
                 true, (v, on) -> {
                     if (bindingUi) return;
                     privacyPrefs.edit().putBoolean("askTile", on).apply();

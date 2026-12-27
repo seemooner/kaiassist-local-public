@@ -29,7 +29,7 @@ public final class BlockedAppsActivity extends ThemedActivity {
         LinearLayout panel = UiWidgets.rootPanel(this, tokens);
         panel.addView(UiWidgets.pageHeader(this, tokens, "应用排除名单", "防截屏", false, false));
         panel.addView(UiWidgets.infoBox(this, tokens,
-                "每行填写一个完整应用包名（区分大小写）。命中名单或无法确认来源时，将暂停自动唤起、自动收音与长按搜索条。将 Google 加入名单会停用所有画圈入口；磁贴和双击电源不识别底层应用。本页面已开启防截屏保护。"));
+                "每行填写一个完整应用包名（区分大小写）。命中名单或无法确认来源时，将暂停自动唤起、自动收音与长按搜索条。将 Google 加入名单会停用所有画圈入口；无障碍已连接时，磁贴与双击电源发射前也会核验前台排除名单，未连接时自动要求单次确认。本页面已开启防截屏保护。"));
         UiWidgets.addGap(this, panel, UiTokens.GAP);
 
         LinearLayout card = UiWidgets.card(this, tokens);
@@ -56,7 +56,8 @@ public final class BlockedAppsActivity extends ThemedActivity {
         editor.setBackground(UiWidgets.rounded(this, tokens.surfaceSoft, tokens.divider, 12));
         editor.setInputType(InputType.TYPE_CLASS_TEXT
                 | InputType.TYPE_TEXT_FLAG_MULTI_LINE
-                | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+                | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+                | InputType.TYPE_TEXT_VARIATION_URI);
         editor.setFilterTouchesWhenObscured(true);
         editor.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}

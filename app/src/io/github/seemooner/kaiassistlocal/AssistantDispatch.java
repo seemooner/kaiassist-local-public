@@ -19,6 +19,8 @@ final class AssistantDispatch {
         NATIVE_VOICE("已请求助手，KaiAssist 自动点击已关闭，收音以 Gemini 界面为准"),
         SEARCH_BUSY("请稍后重试，上一次助手操作尚未结束"),
         SEARCH_GUARD("画圈未发送，请检查解锁状态、画圈开关、默认助手和排除名单"),
+        SEARCH_BLOCKED("当前前台应用位于排除名单中，已阻止画圈搜索"),
+        SEARCH_SOURCE_UNKNOWN("未能核实前台应用来源，因已配置排除名单已中止本次画圈"),
         SEARCH_CHANGED("画圈未发送，来源或授权已变化，或操作已超时"),
         SEARCH_SERVICE("画圈未发送，系统助手服务不可用"),
         SEARCH_API("画圈接口不可用，系统版本可能不兼容"),

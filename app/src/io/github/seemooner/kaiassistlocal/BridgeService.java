@@ -13,6 +13,21 @@ public final class BridgeService extends AccessibilityService implements SharedP
     private final OriginWindowClassifier classifier = new OriginWindowClassifier();
     private final LaunchTicket ticket = new LaunchTicket();
     private final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
+    private static final long TRANSIENT_PROBE_TIMEOUT_MS = 1800L;
+    private boolean transientProbeActive;
+    private volatile String lastCircleTrace = "NONE";
+    private final android.os.Handler probeTimer = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable revertTransientProbe = this::endTransientWindowProbe;
+
+    static final class CircleProbeResult {
+        final CircleSourcePolicy.SourceVerdict verdict;
+        final boolean retryable;
+
+        CircleProbeResult(CircleSourcePolicy.SourceVerdict verdict, boolean retryable) {
+            this.verdict = verdict;
+            this.retryable = retryable;
+        }
+    }
     private static final ServiceOwner owner = new ServiceOwner();
     private final Object token = new Object();
     static volatile boolean connected;
@@ -56,6 +71,8 @@ public final class BridgeService extends AccessibilityService implements SharedP
     @Override protected void dump(java.io.FileDescriptor fd,java.io.PrintWriter out,String[] args) {
         if (args != null && args.length == 1 && "wake-trace".equals(args[0]))
             out.println(trace.report(SystemClock.elapsedRealtime()));
+        else if (args != null && args.length == 1 && "circle-trace".equals(args[0]))
+            out.println(lastCircleTrace);
         else if (args != null && args.length == 1 && "proxy-result".equals(args[0]))
             out.println(FlClash.report());
         else if (args != null && args.length == 1 && "proxy-arm".equals(args[0]))
@@ -89,6 +106,9 @@ public final class BridgeService extends AccessibilityService implements SharedP
         FlClash.reset();
         overlay.clear();
         if (!prefs.getBoolean("on",false)) { calibration.clear(); clearTrace(); }
+        probeTimer.removeCallbacks(revertTransientProbe);
+        transientProbeActive = false;
+        lastCircleTrace = "NONE";
         cancel();
         blocked = new HashSet<>(prefs.getStringSet("blocked", Collections.emptySet()));
         setup.removeCallbacksAndMessages(null);
@@ -127,13 +147,192 @@ public final class BridgeService extends AccessibilityService implements SharedP
         android.accessibilityservice.AccessibilityServiceInfo info = getServiceInfo();
         if (info == null) return false;
         int flag = android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS;
-        if (prefs.getBoolean("on",false)) info.flags |= flag;
+        if (prefs.getBoolean("on",false) || transientProbeActive) info.flags |= flag;
         else info.flags &= ~flag;
         int ids = android.accessibilityservice.AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS;
         if (prefs.getBoolean("on",false) && prefs.getBoolean("dismiss",false)) info.flags |= ids;
         else info.flags &= ~ids;
         setServiceInfo(info);
         return true;
+    }
+
+    static boolean canProbeWindows() {
+        BridgeService s = active.get();
+        return connected && !configuring && !configurationFailed && s != null && owner.owns(s.token);
+    }
+
+    static boolean beginTransientWindowProbe() {
+        BridgeService s = active.get();
+        if (!canProbeWindows() || s.prefs == null) return false;
+        if (s.prefs.getBoolean("on", false)) return true;
+        s.transientProbeActive = true;
+        s.probeTimer.removeCallbacks(s.revertTransientProbe);
+        s.probeTimer.postDelayed(s.revertTransientProbe, TRANSIENT_PROBE_TIMEOUT_MS);
+        try {
+            if (s.applyFlags()) return true;
+        } catch (RuntimeException unavailable) { /* Fall through to revert. */ }
+        s.probeTimer.removeCallbacks(s.revertTransientProbe);
+        s.transientProbeActive = false;
+        return false;
+    }
+
+    private void recordCircleTrace(CircleSourcePolicy.SourceVerdict verdict, int attempt,
+                                   long elapsedMs, String reasons) {
+        lastCircleTrace = verdict.name() + " attempt=" + attempt + " elapsed=" + elapsedMs + "ms"
+                + (reasons.isEmpty() ? "" : " reasons=" + reasons.trim());
+    }
+
+    static CircleProbeResult peekCircleSource(int attempt, long elapsedMs) {
+        BridgeService s = active.get();
+        if (s == null || !connected || !owner.owns(s.token)) {
+            if (s != null) s.recordCircleTrace(CircleSourcePolicy.SourceVerdict.UNKNOWN, attempt, elapsedMs, "NOT_READY");
+            return new CircleProbeResult(CircleSourcePolicy.SourceVerdict.UNKNOWN, false);
+        }
+        return s.inspectCircleSource(attempt, elapsedMs);
+    }
+
+    static CircleSourcePolicy.SourceVerdict finishTransientWindowProbe() {
+        BridgeService s = active.get();
+        if (s == null || !connected || !owner.owns(s.token)) {
+            if (s != null) s.endTransientWindowProbe();
+            return CircleSourcePolicy.SourceVerdict.UNKNOWN;
+        }
+        try {
+            return s.inspectCircleSource(1, 0L).verdict;
+        } finally {
+            s.endTransientWindowProbe();
+        }
+    }
+
+    static void cancelTransientWindowProbe() {
+        BridgeService s = active.get();
+        if (s != null) s.endTransientWindowProbe();
+    }
+
+    private void endTransientWindowProbe() {
+        probeTimer.removeCallbacks(revertTransientProbe);
+        if (!transientProbeActive) return;
+        transientProbeActive = false;
+        if (owner.owns(token) && prefs != null) {
+            try { applyFlags(); } catch (RuntimeException ignored) { }
+        }
+    }
+
+    private boolean isOverlayBlocked(AccessibilityWindowInfo window, WindowGuard snapshot,
+                                     Set<String> currentBlocked) {
+        if (currentBlocked.isEmpty()) return false;
+        AccessibilityNodeInfo overlayRoot = window.getRoot();
+        if (overlayRoot == null) return false;
+        try {
+            String opkg = Objects.toString(overlayRoot.getPackageName(), null);
+            return BlockedApps.valid(opkg) && snapshot.blocksOverlay(opkg);
+        } finally {
+            overlayRoot.recycle();
+        }
+    }
+
+    private CircleProbeResult inspectCircleSource(int attempt, long elapsedMs) {
+        Set<String> currentBlocked = prefs != null
+                ? new HashSet<>(prefs.getStringSet("blocked", Collections.emptySet()))
+                : blocked;
+        WindowGuard snapshot = new WindowGuard(currentBlocked);
+        boolean indeterminate = false;
+        boolean imeSeen = false;
+        StringBuilder reasons = new StringBuilder();
+        List<AccessibilityWindowInfo> windows = null;
+        try {
+            windows = getWindows();
+            if (windows == null || windows.isEmpty()) {
+                recordCircleTrace(CircleSourcePolicy.SourceVerdict.UNKNOWN, attempt, elapsedMs, "NO_WINDOWS");
+                return new CircleProbeResult(CircleSourcePolicy.SourceVerdict.UNKNOWN, true);
+            }
+            for (AccessibilityWindowInfo window : windows) {
+                int type = window.getType();
+                if (type == AccessibilityWindowInfo.TYPE_INPUT_METHOD) {
+                    indeterminate = true;
+                    imeSeen = true;
+                    reasons.append("IME ");
+                    continue;
+                }
+                if (type == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY) {
+                    boolean ownedBySelf = pill != null && pill.owns(window.getId());
+                    if (!ownedBySelf) {
+                        if (isOverlayBlocked(window, snapshot, currentBlocked)) {
+                            recordCircleTrace(CircleSourcePolicy.SourceVerdict.BLOCKED, attempt, elapsedMs, "A11Y_OVL_BLOCKED");
+                            return new CircleProbeResult(CircleSourcePolicy.SourceVerdict.BLOCKED, false);
+                        }
+                        android.graphics.Rect bounds = new android.graphics.Rect();
+                        window.getBoundsInScreen(bounds);
+                        boolean activeWin = window.isActive();
+                        boolean focusedWin = window.isFocused();
+                        int width = bounds.width();
+                        int height = bounds.height();
+                        if (!CircleSourcePolicy.isIgnorableAccessibilityOverlay(
+                                false, false, activeWin, focusedWin, width, height)) {
+                            indeterminate = true;
+                            reasons.append("A11Y_OVL(").append(width).append('x').append(height)
+                                    .append(activeWin ? ",A" : "")
+                                    .append(focusedWin ? ",F" : "")
+                                    .append(") ");
+                        }
+                    }
+                    continue;
+                }
+                if (type != AccessibilityWindowInfo.TYPE_APPLICATION) {
+                    if (isOverlayBlocked(window, snapshot, currentBlocked)) {
+                        recordCircleTrace(CircleSourcePolicy.SourceVerdict.BLOCKED, attempt, elapsedMs, "SYS_OVL_BLOCKED");
+                        return new CircleProbeResult(CircleSourcePolicy.SourceVerdict.BLOCKED, false);
+                    }
+                    boolean activeWin = window.isActive();
+                    boolean focusedWin = window.isFocused();
+                    if (activeWin || focusedWin) {
+                        indeterminate = true;
+                        reasons.append("NON_APP(t=").append(type)
+                                .append(activeWin ? ",A" : "")
+                                .append(focusedWin ? ",F" : "")
+                                .append(") ");
+                    }
+                    continue;
+                }
+                AccessibilityNodeInfo root = window.getRoot();
+                if (root == null) {
+                    indeterminate = true;
+                    reasons.append("APP_NO_ROOT(a=").append(window.isActive() ? 1 : 0)
+                            .append(",f=").append(window.isFocused() ? 1 : 0).append(") ");
+                    continue;
+                }
+                try {
+                    if (root.getWindowId() != window.getId()) {
+                        indeterminate = true;
+                        reasons.append("APP_WIN_MISMATCH ");
+                        continue;
+                    }
+                    snapshot.add(window.getId(), Objects.toString(root.getPackageName(), null));
+                    if (snapshot.blockedDetected()) {
+                        recordCircleTrace(CircleSourcePolicy.SourceVerdict.BLOCKED, attempt, elapsedMs, "APP_BLOCKED");
+                        return new CircleProbeResult(CircleSourcePolicy.SourceVerdict.BLOCKED, false);
+                    }
+                } finally {
+                    root.recycle();
+                }
+            }
+            if (snapshot.blockedDetected()) {
+                recordCircleTrace(CircleSourcePolicy.SourceVerdict.BLOCKED, attempt, elapsedMs, "APP_BLOCKED");
+                return new CircleProbeResult(CircleSourcePolicy.SourceVerdict.BLOCKED, false);
+            }
+            if (indeterminate || !snapshot.safe()) {
+                if (!snapshot.safe()) reasons.append("NOT_SAFE ");
+                recordCircleTrace(CircleSourcePolicy.SourceVerdict.UNKNOWN, attempt, elapsedMs, reasons.toString());
+                return new CircleProbeResult(CircleSourcePolicy.SourceVerdict.UNKNOWN, !imeSeen);
+            }
+            recordCircleTrace(CircleSourcePolicy.SourceVerdict.SAFE, attempt, elapsedMs, "");
+            return new CircleProbeResult(CircleSourcePolicy.SourceVerdict.SAFE, false);
+        } catch (IllegalStateException | SecurityException unavailable) {
+            recordCircleTrace(CircleSourcePolicy.SourceVerdict.UNKNOWN, attempt, elapsedMs, "UNAVAILABLE");
+            return new CircleProbeResult(CircleSourcePolicy.SourceVerdict.UNKNOWN, true);
+        } finally {
+            if (windows != null) for (AccessibilityWindowInfo w : windows) w.recycle();
+        }
     }
 
     private boolean permits(boolean initial) { return permits(initial,false); }
@@ -260,6 +459,8 @@ public final class BridgeService extends AccessibilityService implements SharedP
     }
     @Override public void onSharedPreferenceChanged(SharedPreferences p, String key) { configure(); }
     @Override public void onInterrupt() {
+        endTransientWindowProbe();
+        lastCircleTrace = "NONE";
         if (owner.owns(token)) overlay.clear();
         cancel();
     }
@@ -269,6 +470,7 @@ public final class BridgeService extends AccessibilityService implements SharedP
             configurationFailed = false;
             configuring = false;
             connected = false;
+            lastCircleTrace = "NONE";
             FlClash.reset();
             calibration.clear();
             overlay.clear();
@@ -279,6 +481,7 @@ public final class BridgeService extends AccessibilityService implements SharedP
     }
 
     private void retire() {
+        endTransientWindowProbe();
         setup.removeCallbacksAndMessages(null);
         session.end();
         if (pill != null) pill.update(false);
