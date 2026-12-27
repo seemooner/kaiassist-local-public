@@ -140,6 +140,75 @@ public final class CircleSourcePolicyTest {
         ticket.cancel();
         check(!ticket.current(cancelled, 410, Entry.TILE, true), "cancelled ticket rejected");
 
+        // Tiny keepalive accessibility overlay policy
+        check(CircleSourcePolicy.isIgnorableAccessibilityOverlay(true, true, true, true, 1260, 2800), "owned overlay always ignored");
+        check(!CircleSourcePolicy.isIgnorableAccessibilityOverlay(false, true, false, false, 1, 1), "blocked 1x1 overlay never ignored");
+        check(!CircleSourcePolicy.isIgnorableAccessibilityOverlay(false, false, true, false, 1, 1), "active 1x1 overlay never ignored");
+        check(!CircleSourcePolicy.isIgnorableAccessibilityOverlay(false, false, false, true, 1, 1), "focused 1x1 overlay never ignored");
+        check(!CircleSourcePolicy.isIgnorableAccessibilityOverlay(false, false, false, false, -1, 1), "negative width rejected");
+        check(!CircleSourcePolicy.isIgnorableAccessibilityOverlay(false, false, false, false, 1, -1), "negative height rejected");
+        check(CircleSourcePolicy.isIgnorableAccessibilityOverlay(false, false, false, false, 0, 0), "0x0 idle non-blocked ignored");
+        check(CircleSourcePolicy.isIgnorableAccessibilityOverlay(false, false, false, false, 1, 1), "1x1 idle non-blocked ignored");
+        check(CircleSourcePolicy.isIgnorableAccessibilityOverlay(false, false, false, false, 4, 4), "4x4 idle non-blocked ignored");
+        check(!CircleSourcePolicy.isIgnorableAccessibilityOverlay(false, false, false, false, 5, 4), "5x4 rejected");
+        check(!CircleSourcePolicy.isIgnorableAccessibilityOverlay(false, false, false, false, 4, 5), "4x5 rejected");
+        check(!CircleSourcePolicy.isIgnorableAccessibilityOverlay(false, false, false, false, 1260, 2800), "fullscreen overlay rejected");
+
+        // Bounded settle-poll retry policy
+        for (Entry e : entries) {
+            for (SourceVerdict v : new SourceVerdict[]{SourceVerdict.SAFE, SourceVerdict.BLOCKED, SourceVerdict.UNKNOWN}) {
+                for (boolean retryable : bools) {
+                    for (boolean unlocked : bools) {
+                        for (boolean ticketValid : bools) {
+                            for (boolean hasBlocked : bools) {
+                                for (boolean confirmed : bools) {
+                                    for (boolean probeAvail : bools) {
+                                        for (int attempt : new int[]{0, 1, 2, 4, 5, 6}) {
+                                            boolean got = CircleSourcePolicy.shouldRetryUnknown(
+                                                    e, v, retryable, unlocked, ticketValid, hasBlocked, confirmed, probeAvail, attempt);
+                                            boolean want = e == Entry.TILE
+                                                    && v == SourceVerdict.UNKNOWN
+                                                    && retryable && unlocked && ticketValid && hasBlocked
+                                                    && !confirmed && probeAvail && attempt >= 1 && attempt < 5;
+                                            check(got == want, "retry " + e + " v=" + v + " r=" + retryable
+                                                    + " u=" + unlocked + " t=" + ticketValid + " b=" + hasBlocked
+                                                    + " c=" + confirmed + " p=" + probeAvail + " a=" + attempt);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        check(!CircleSourcePolicy.shouldRetryUnknown(Entry.TILE, SourceVerdict.UNKNOWN, false, true, true, true, false, true, 1),
+                "non-retryable IME never retries");
+        check(!CircleSourcePolicy.shouldRetryUnknown(Entry.TILE, SourceVerdict.BLOCKED, true, true, true, true, false, true, 1),
+                "blocked verdict never retries");
+        check(!CircleSourcePolicy.shouldRetryUnknown(Entry.DOUBLE_POWER, SourceVerdict.UNKNOWN, true, true, true, true, false, true, 1),
+                "double power never retries");
+
+        // Per-entry ticket TTL and LaunchTicket maxAgeMs overloads
+        check(CircleSourcePolicy.ticketMaxAgeMs(Entry.TILE) == 1200L, "tile TTL 1200ms");
+        check(CircleSourcePolicy.ticketMaxAgeMs(Entry.DOUBLE_POWER) == LaunchTicket.MAX_AGE_MS, "power TTL 600ms");
+        check(CircleSourcePolicy.ticketMaxAgeMs(Entry.PILL) == LaunchTicket.MAX_AGE_MS, "pill TTL 600ms");
+        check(CircleSourcePolicy.ticketMaxAgeMs(Entry.VTOUCH) == LaunchTicket.MAX_AGE_MS, "vtouch TTL 600ms");
+        check(CircleSourcePolicy.ticketMaxAgeMs(null) == LaunchTicket.MAX_AGE_MS, "null TTL 600ms");
+
+        long ttlId = ticket.begin(1000, Entry.TILE, false);
+        check(!ticket.current(ttlId, 1601, Entry.TILE, false), "default 600ms overload still expires at 601ms");
+        check(ticket.current(ttlId, 1950, Entry.TILE, false, CircleSourcePolicy.CIRCLE_TICKET_MAX_AGE_MS), "tile TTL valid at 950ms");
+        check(ticket.current(ttlId, 2200, Entry.TILE, false, CircleSourcePolicy.CIRCLE_TICKET_MAX_AGE_MS), "tile TTL valid at 1200ms");
+        check(!ticket.current(ttlId, 2201, Entry.TILE, false, CircleSourcePolicy.CIRCLE_TICKET_MAX_AGE_MS), "tile TTL expired at 1201ms");
+        check(!ticket.current(ttlId, 1100, Entry.TILE, false, -1L), "negative maxAgeMs rejected");
+        check(ticket.consume(ttlId, 1950, Entry.TILE, false, true, CircleSourcePolicy.CIRCLE_TICKET_MAX_AGE_MS), "tile consume succeeds at 950ms");
+        check(!ticket.consume(ttlId, 1950, Entry.TILE, false, true, CircleSourcePolicy.CIRCLE_TICKET_MAX_AGE_MS), "tile double consume rejected");
+
+        long ttlExpired = ticket.begin(3000, Entry.TILE, false);
+        check(!ticket.consume(ttlExpired, 4201, Entry.TILE, false, true, CircleSourcePolicy.CIRCLE_TICKET_MAX_AGE_MS), "tile consume rejects 1201ms");
+        check(!ticket.current(ttlExpired, 3100, Entry.TILE, false, CircleSourcePolicy.CIRCLE_TICKET_MAX_AGE_MS), "cleared after expired consume");
+
         System.out.println("CircleSourcePolicyTest: " + checks + " checks passed");
     }
 }

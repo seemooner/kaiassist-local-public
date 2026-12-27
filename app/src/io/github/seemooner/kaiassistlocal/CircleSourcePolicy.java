@@ -13,7 +13,42 @@ public final class CircleSourcePolicy {
         ABORT_EXPIRED_OR_MISMATCH
     }
 
+    static final int MAX_IGNORABLE_A11Y_OVERLAY_PX = 4;
+    static final long INITIAL_DELAY_MS = 350L;
+    static final long SETTLE_RETRY_DELAY_MS = 150L;
+    static final int MAX_SETTLE_ATTEMPTS = 5;
+    static final long CIRCLE_TICKET_MAX_AGE_MS = 1200L;
+
     private CircleSourcePolicy() {}
+
+    static long ticketMaxAgeMs(Entry entry) {
+        return entry == Entry.TILE ? CIRCLE_TICKET_MAX_AGE_MS : LaunchTicket.MAX_AGE_MS;
+    }
+
+    static boolean isIgnorableAccessibilityOverlay(boolean ownedBySelf, boolean blocked,
+                                                   boolean active, boolean focused,
+                                                   int widthPx, int heightPx) {
+        if (ownedBySelf) return true;
+        if (blocked || active || focused) return false;
+        return widthPx >= 0 && heightPx >= 0
+                && widthPx <= MAX_IGNORABLE_A11Y_OVERLAY_PX
+                && heightPx <= MAX_IGNORABLE_A11Y_OVERLAY_PX;
+    }
+
+    static boolean shouldRetryUnknown(Entry entry, SourceVerdict verdict, boolean retryableReason,
+                                      boolean unlocked, boolean ticketValid, boolean hasBlockedApps,
+                                      boolean confirmedOnce, boolean probeAvailable, int attempt) {
+        return entry == Entry.TILE
+                && verdict == SourceVerdict.UNKNOWN
+                && retryableReason
+                && unlocked
+                && ticketValid
+                && hasBlockedApps
+                && !confirmedOnce
+                && probeAvailable
+                && attempt >= 1
+                && attempt < MAX_SETTLE_ATTEMPTS;
+    }
 
     static Decision phase1(Entry entry, boolean unlocked, boolean hasBlockedApps,
                            boolean askTilePref, boolean probeAvailable) {

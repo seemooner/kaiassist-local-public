@@ -85,57 +85,84 @@ public final class CircleRequest extends Activity {
         long issued = SystemClock.elapsedRealtime();
         long id = pending.begin(issued, entry, confirmedOnce);
         GoogleWarmup.request(app, () -> {});
-        new Handler(Looper.getMainLooper()).postDelayed(() -> {
-            if (!pending.current(id, SystemClock.elapsedRealtime(), entry, false)) {
+        Handler handler = new Handler(Looper.getMainLooper());
+        handler.postDelayed(
+                () -> evaluateAttempt(app, closing, handler, id, issued, entry, confirmedOnce, 1),
+                CircleSourcePolicy.INITIAL_DELAY_MS);
+    }
+
+    private static void evaluateAttempt(Context app, android.view.View closing, Handler handler,
+                                        long id, long issued, Entry entry, boolean confirmedOnce,
+                                        int attempt) {
+        long maxAgeMs = CircleSourcePolicy.ticketMaxAgeMs(entry);
+        if (!pending.current(id, SystemClock.elapsedRealtime(), entry, false, maxAgeMs)) {
+            return;
+        }
+        boolean ownProbe = true;
+        boolean scheduledNext = false;
+        try {
+            long now = SystemClock.elapsedRealtime();
+            long elapsed = Math.max(0L, now - issued);
+            boolean hasBlocked = hasBlockedApps(app);
+            boolean askTile = ask(app);
+            boolean phase1ConfirmedRequired = entry == Entry.DOUBLE_POWER || askTile;
+            boolean unlocked = AssistantDispatch.unlocked(app);
+            boolean probeAvail = BridgeService.canProbeWindows();
+            boolean ticketValid = pending.current(id, now, entry, phase1ConfirmedRequired, maxAgeMs)
+                    && !closing.isAttachedToWindow() && allowed(app)
+                    && (entry != Entry.DOUBLE_POWER || DoublePower.enabled(app));
+            BridgeService.CircleProbeResult probe = BridgeService.peekCircleSource(attempt, elapsed);
+            if (CircleSourcePolicy.shouldRetryUnknown(
+                    entry, probe.verdict, probe.retryable, unlocked, ticketValid,
+                    hasBlocked, confirmedOnce, probeAvail, attempt)) {
+                if (handler.postDelayed(
+                        () -> evaluateAttempt(app, closing, handler, id, issued, entry, confirmedOnce, attempt + 1),
+                        CircleSourcePolicy.SETTLE_RETRY_DELAY_MS)) {
+                    scheduledNext = true;
+                    ownProbe = false;
+                    return;
+                }
+            }
+            BridgeService.cancelTransientWindowProbe();
+            ownProbe = false;
+            Decision p2 = CircleSourcePolicy.phase2(
+                    entry, probe.verdict, unlocked, ticketValid,
+                    hasBlocked, askTile, confirmedOnce);
+            if (p2 == Decision.BLOCK_BLACKLIST) {
+                pending.consume(id, SystemClock.elapsedRealtime(), entry, phase1ConfirmedRequired, false, maxAgeMs);
+                AssistantDispatch.record(AssistantDispatch.Result.SEARCH_BLOCKED);
+                Toast.makeText(app, AssistantDispatch.Result.SEARCH_BLOCKED.label, Toast.LENGTH_SHORT).show();
                 return;
             }
-            boolean ownProbe = true;
-            try {
-                SourceVerdict verdict = BridgeService.finishTransientWindowProbe();
-                ownProbe = false;
-                boolean hasBlocked = hasBlockedApps(app);
-                boolean askTile = ask(app);
-                boolean phase1ConfirmedRequired = entry == Entry.DOUBLE_POWER || askTile;
-                boolean ticketValid = pending.current(id, SystemClock.elapsedRealtime(), entry, phase1ConfirmedRequired)
-                        && !closing.isAttachedToWindow() && allowed(app)
-                        && (entry != Entry.DOUBLE_POWER || DoublePower.enabled(app));
-                Decision p2 = CircleSourcePolicy.phase2(
-                        entry, verdict, AssistantDispatch.unlocked(app), ticketValid,
-                        hasBlocked, askTile, confirmedOnce);
-                if (p2 == Decision.BLOCK_BLACKLIST) {
-                    pending.consume(id, SystemClock.elapsedRealtime(), entry, phase1ConfirmedRequired, false);
-                    AssistantDispatch.record(AssistantDispatch.Result.SEARCH_BLOCKED);
-                    Toast.makeText(app, AssistantDispatch.Result.SEARCH_BLOCKED.label, Toast.LENGTH_SHORT).show();
-                    return;
-                }
-                if (p2 == Decision.BLOCK_UNKNOWN_STRICT) {
-                    pending.consume(id, SystemClock.elapsedRealtime(), entry, phase1ConfirmedRequired, false);
-                    AssistantDispatch.record(AssistantDispatch.Result.SEARCH_SOURCE_UNKNOWN);
-                    Toast.makeText(app, AssistantDispatch.Result.SEARCH_SOURCE_UNKNOWN.label, Toast.LENGTH_SHORT).show();
-                    return;
-                }
-                if (p2 != Decision.ALLOW) {
-                    pending.consume(id, SystemClock.elapsedRealtime(), entry, phase1ConfirmedRequired, false);
-                    return;
-                }
-                boolean requireConfirmFinal = phase1ConfirmedRequired
-                        || (hasBlocked && verdict == SourceVerdict.UNKNOWN);
-                // The shared slot is reserved before this final source check.
-                boolean[] consumed = {false};
-                AssistantDispatch.Result result = GoogleSession.circle(app,() -> {
-                    boolean valid = !closing.isAttachedToWindow() && AssistantDispatch.allowed(app,true)
-                            && (entry != Entry.DOUBLE_POWER || DoublePower.enabled(app));
-                    consumed[0] = pending.consume(id, SystemClock.elapsedRealtime(), entry, requireConfirmFinal, valid);
-                    return consumed[0];
-                });
-                if (result != AssistantDispatch.Result.SEARCH_SENT
-                        && (consumed[0] || pending.current(id, SystemClock.elapsedRealtime(), entry, false)))
-                    Toast.makeText(app,result.label,Toast.LENGTH_SHORT).show();
-            } finally {
-                if (ownProbe) BridgeService.cancelTransientWindowProbe();
-                pending.consume(id, SystemClock.elapsedRealtime(), entry, false, false);
+            if (p2 == Decision.BLOCK_UNKNOWN_STRICT) {
+                pending.consume(id, SystemClock.elapsedRealtime(), entry, phase1ConfirmedRequired, false, maxAgeMs);
+                AssistantDispatch.record(AssistantDispatch.Result.SEARCH_SOURCE_UNKNOWN);
+                Toast.makeText(app, AssistantDispatch.Result.SEARCH_SOURCE_UNKNOWN.label, Toast.LENGTH_SHORT).show();
+                return;
             }
-        },350);
+            if (p2 != Decision.ALLOW) {
+                pending.consume(id, SystemClock.elapsedRealtime(), entry, phase1ConfirmedRequired, false, maxAgeMs);
+                return;
+            }
+            boolean requireConfirmFinal = phase1ConfirmedRequired
+                    || (hasBlocked && probe.verdict == SourceVerdict.UNKNOWN);
+            // The shared slot is reserved before this final source check.
+            boolean[] consumed = {false};
+            AssistantDispatch.Result result = GoogleSession.circle(app,() -> {
+                boolean valid = !closing.isAttachedToWindow() && AssistantDispatch.allowed(app,true)
+                        && (entry != Entry.DOUBLE_POWER || DoublePower.enabled(app));
+                consumed[0] = pending.consume(id, SystemClock.elapsedRealtime(), entry, requireConfirmFinal, valid, maxAgeMs);
+                return consumed[0];
+            });
+            if (result != AssistantDispatch.Result.SEARCH_SENT
+                    && (consumed[0] || pending.current(id, SystemClock.elapsedRealtime(), entry, false, maxAgeMs)))
+                Toast.makeText(app,result.label,Toast.LENGTH_SHORT).show();
+        } finally {
+            if (!scheduledNext) {
+                if (ownProbe) BridgeService.cancelTransientWindowProbe();
+                pending.consume(id, SystemClock.elapsedRealtime(), entry, false, false, maxAgeMs);
+            }
+        }
     }
 
     private static boolean allowed(Context c) {

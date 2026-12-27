@@ -20,19 +20,28 @@ public final class LaunchTicket {
         return activeId;
     }
 
-    boolean current(long id,long nowMs) {
-        return id > 0 && id == activeId && startedAtMs >= 0 && nowMs >= startedAtMs
-                && nowMs-startedAtMs <= MAX_AGE_MS;
+    boolean current(long id, long nowMs) {
+        return current(id, nowMs, MAX_AGE_MS);
+    }
+
+    boolean current(long id, long nowMs, long maxAgeMs) {
+        return maxAgeMs >= 0 && id > 0 && id == activeId && startedAtMs >= 0
+                && nowMs >= startedAtMs && nowMs - startedAtMs <= maxAgeMs;
     }
 
     boolean current(long id, long nowMs, CircleSourcePolicy.Entry expectedEntry, boolean requireConfirmed) {
-        return current(id, nowMs) && expectedEntry != null && expectedEntry == activeEntry
+        return current(id, nowMs, expectedEntry, requireConfirmed, MAX_AGE_MS);
+    }
+
+    boolean current(long id, long nowMs, CircleSourcePolicy.Entry expectedEntry,
+                    boolean requireConfirmed, long maxAgeMs) {
+        return current(id, nowMs, maxAgeMs) && expectedEntry != null && expectedEntry == activeEntry
                 && (!requireConfirmed || activeConfirmed);
     }
 
     public boolean consume(long id, long nowMs, boolean allowed) {
         if (id <= 0 || id != activeId) return false;
-        boolean accepted = allowed && current(id,nowMs);
+        boolean accepted = allowed && current(id, nowMs, MAX_AGE_MS);
         activeId = 0;
         activeEntry = null;
         activeConfirmed = false;
@@ -41,8 +50,13 @@ public final class LaunchTicket {
 
     public boolean consume(long id, long nowMs, CircleSourcePolicy.Entry expectedEntry,
                            boolean requireConfirmed, boolean allowed) {
+        return consume(id, nowMs, expectedEntry, requireConfirmed, allowed, MAX_AGE_MS);
+    }
+
+    public boolean consume(long id, long nowMs, CircleSourcePolicy.Entry expectedEntry,
+                           boolean requireConfirmed, boolean allowed, long maxAgeMs) {
         if (id <= 0 || id != activeId) return false;
-        boolean accepted = allowed && current(id, nowMs, expectedEntry, requireConfirmed);
+        boolean accepted = allowed && current(id, nowMs, expectedEntry, requireConfirmed, maxAgeMs);
         activeId = 0;
         activeEntry = null;
         activeConfirmed = false;
